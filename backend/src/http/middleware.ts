@@ -1,0 +1,34 @@
+import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { ZodError } from 'zod';
+
+import { HttpError } from '../lib/http.js';
+
+export const notFound: RequestHandler = (req, res) => {
+  res.status(404).json({ error: 'Not Found', path: req.path });
+};
+
+export const errorHandler: ErrorRequestHandler = (
+  fehler,
+  _req,
+  res,
+  _next,
+) => {
+  if (fehler instanceof HttpError) {
+    res.status(fehler.status).json({
+      error: fehler.message,
+      ...(fehler.details === undefined ? {} : { details: fehler.details }),
+    });
+    return;
+  }
+
+  if (fehler instanceof ZodError) {
+    res.status(400).json({
+      error: 'Ungültige Eingabedaten',
+      details: fehler.issues,
+    });
+    return;
+  }
+
+  console.error(fehler);
+  res.status(500).json({ error: 'Internal Server Error' });
+};

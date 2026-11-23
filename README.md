@@ -1,0 +1,174 @@
+# wartungs_app
+
+Native Android-Tablet-App (Flutter) für Wartungsmanagement, inklusive
+Node.js/Express-Backend und PostgreSQL.
+
+## Struktur
+
+- `lib/` – Flutter-App (Riverpod, Drift/SQLite für Offline-Daten)
+- `backend/` – REST-API (Node.js + Express + TypeScript)
+- `backend/migrations/` – SQL-Schema im privaten Schema `app`
+- `docker-compose.yml` – PostgreSQL + API für die lokale Entwicklung
+
+## Voraussetzungen
+
+- Flutter (stable) mit Android-SDK
+- Node.js >= 22 und npm
+- Optional: Docker + Docker Compose (Alternative zur eingebetteten Dev-DB)
+
+## App starten
+
+Voraussetzung: Das Backend läuft (siehe unten) und ist vom Tablet aus erreichbar.
+
+```bash
+flutter pub get
+flutter run -d <android-tablet-geraet> \
+  --dart-define=API_BASE_URL=http://192.168.1.10:3000
+```
+
+Im Android-Emulator zeigt die Standard-URL `http://10.0.2.2:3000` auf den
+Host-Rechner; dann genügt `flutter run`.
+
+Anmeldung mit den Demozugängen (siehe `backend/`). Die App lädt Kunden,
+Bereiche, Anlagen und Komponenten aus der API. Admins können Stammdaten
+anlegen und löschen; Techniker sehen die Daten nur lesend.
+
+Klartext-HTTP ist ausschließlich im Debug-Build erlaubt. Für Release-Builds
+muss die API über HTTPS erreichbar sein.
+
+Nur Android ist ein unterstütztes Ziel (Tablet, Querformat).
+
+### Login bleibt hängen / kein Request im Backend
+
+- Die App nutzt im Debug-Build **HTTP**, nicht HTTPS:
+  `--dart-define=API_BASE_URL=http://192.168.1.10:3000`
+- `https://` gegen den Express-Server führt zu einem hängenden TLS-Handshake.
+- Im Tablet-Browser `http://<PC-IP>:3000/health` öffnen.
+- Im Login-Screen gibt es den Button **„Verbindung testen“**.
+- Requests brechen nach 10 Sekunden mit einer klaren Fehlermeldung ab.
+- Firewall ggf. freigeben: `sudo ufw allow 3000/tcp`.
+
+## Backend lokal starten
+
+### Variante 1: eingebettetes PostgreSQL (ohne Docker)
+
+`embedded-postgres` startet echte PostgreSQL-Binaries im Benutzerverzeichnis.
+Die Daten liegen in `backend/.pgdata` (gitignored) und überleben Neustarts.
+
+```bash
+cd backend
+cp .env.example .env
+npm install
+
+# Terminal 1 – Datenbank starten (bleibt im Vordergrund)
+npm run db:start
+
+# Terminal 2 – Schema und Demodaten anlegen, dann API starten
+npm run migrate
+npm run db:seed
+npm run dev
+```
+
+Falls `npm install` Build-Scripts blockiert, einmalig freigeben:
+
+```bash
+npm install-scripts approve @embedded-postgres/linux-x64
+```
+
+Weitere Befehle:
+
+| Befehl | Zweck |
+|---|---|
+| `npm run db:start` | lokale PostgreSQL auf `localhost:5432` starten |
+| `npm run db:reset` | Datenverzeichnis löschen (DB vorher stoppen) |
+| `npm run db:seed` | Demobenutzer und Beispieldaten anlegen |
+| `npm run migrate` | Migrationen anwenden |
+| `npm run migrate:down` | letzte Migration zurückrollen |
+
+Demozugänge nach `db:seed`:
+
+| Rolle | E-Mail | Passwort |
+|---|---|---|
+| Admin | `admin@wartung.local` | `admin1234` |
+| Techniker | `techniker@wartung.local` | `techniker1234` |
+
+Healthcheck: `GET http://localhost:3000/health` →
+`{"status":"ok","database":"up"}`
+
+### Variante 2: Docker
+
+```bash
+docker compose up --build
+```
+
+API: `http://localhost:3000`, PostgreSQL: `localhost:5432`
+(Benutzer/Passwort/DB: `wartung`). Fotos liegen im Volume `uploads`.
+Migrationen und Demodaten einmalig vom Host aus anwenden:
+
+```bash
+cd backend
+npm run migrate
+npm run db:seed
+```
+
+## API (M1)
+
+Alle Routen außer Login/Refresh/Health erwarten
+`Authorization: Bearer <accessToken>`.
+
+| Bereich | Routen |
+|---|---|
+| Auth | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/me` |
+| Benutzer (Admin) | `GET/POST /api/benutzer`, `PATCH /api/benutzer/:id` |
+| Stammdaten | `GET/POST /api/kunden`, `/api/bereiche`, `/api/anlagen`, `/api/komponenten`, `/api/plan-elemente`, `/api/plan-symbole`; jeweils `GET/PATCH/DELETE /:id` |
+| Wartung | `POST /api/komponenten/:id/status`, `GET /api/wartungshistorie` |
+| Fotos | `POST /api/fotos` (multipart, Feld `foto`), `GET /api/fotos`, `GET /api/fotos/:id/datei` |
+| Sync | `GET /api/sync/snapshot`, `GET /api/sync/changes?since=`, `POST /api/sync/push` |
+
+- Schreibrechte für Stammdaten/Pläne: nur `admin`.
+- `techniker` darf Status ändern, Bemerkungen und Fotos hinzufügen sowie lesen.
+- Historie und Fotos sind per DB-Trigger unveränderlich (append-only).
+- Updates akzeptieren `baseRevision`; bei Abweichung antwortet die API mit `409`
+  und dem aktuellen Serverstand.
+- Sync-Push ist über `clientOpId` idempotent.
+- Tabellen liegen im Schema `app`, nicht in `public`.
+
+### Supabase / gehostetes PostgreSQL
+
+Das Backend verbindet sich per `pg` direkt mit PostgreSQL. Für Supabase:
+
+1. Connection-String in `DATABASE_URL` eintragen, `DATABASE_SSL=true` setzen.
+2. Für Migrationen den Direct-/Session-Pooler-String verwenden.
+3. Data API (PostgREST) deaktivieren oder `anon`/`authenticated` alle Rechte
+   auf Schema `app` entziehen; das Backend verbindet sich als Owner-Rolle.
+4. Keine Supabase-SDKs in der App und keinen Service-Role-Key im Backend.
+
+Für die Entwicklung bleibt die lokale Datenbank die schnellere Wahl.
+
+## Qualitätssicherung
+
+```bash
+# Flutter
+dart format lib test
+flutter analyze
+flutter test
+
+# Backend
+cd backend
+npm run typecheck
+npm test                  # schnelle Unit-Tests ohne DB
+npm run test:integration  # echte PostgreSQL-Tests (embedded)
+npm run build
+```
+
+Die Integrationstests starten eine eigene PostgreSQL-Instanz auf Port `55432`,
+wenden alle Migrationen an und prüfen Auth/RBAC, Statuswechsel, Historie,
+Fotos sowie Sync inklusive Konflikten und Idempotenz.
+
+## Code-Generierung (Drift)
+
+Nach Änderungen an `lib/core/database/app_database.dart`:
+
+```bash
+dart run build_runner build
+```

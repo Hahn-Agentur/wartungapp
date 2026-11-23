@@ -1,0 +1,241 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/auth_provider.dart';
+import '../providers/kunden_provider.dart';
+import '../services/api_client.dart';
+import 'berichte_screen.dart';
+import 'dashboard_screen.dart';
+import 'kunden_screen.dart';
+import 'vorlagen_screen.dart';
+
+class Hauptseite extends ConsumerStatefulWidget {
+  const Hauptseite({super.key});
+
+  @override
+  ConsumerState<Hauptseite> createState() => _HauptseiteState();
+}
+
+class _HauptseiteState extends ConsumerState<Hauptseite> {
+  int _selectedIndex = 0;
+
+  static const _tabs = <_Tab>[
+    _Tab(titel: 'Dashboard', symbol: Icons.dashboard, seite: DashboardScreen()),
+    _Tab(titel: 'Kunden', symbol: Icons.business, seite: KundenScreen()),
+    _Tab(
+      titel: 'Anlagen',
+      symbol: Icons.precision_manufacturing,
+      seite: _Platzhalter(titel: 'Anlagen'),
+    ),
+    _Tab(
+      titel: 'Wartungen',
+      symbol: Icons.build,
+      seite: _Platzhalter(titel: 'Wartungen'),
+    ),
+    _Tab(titel: 'Berichte', symbol: Icons.assessment, seite: BerichteScreen()),
+    _Tab(
+      titel: 'Vorlagen',
+      symbol: Icons.dashboard_customize,
+      seite: VorlagenScreen(),
+      nurAdmin: true,
+    ),
+    _Tab(
+      titel: 'Einstellungen',
+      symbol: Icons.settings,
+      seite: _Platzhalter(titel: 'Einstellungen'),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final istAdmin = ref.watch(aktuellerBenutzerProvider)?.istAdmin ?? false;
+    final tabs = [
+      for (final tab in _tabs)
+        if (!tab.nurAdmin || istAdmin) tab,
+    ];
+    final index = _selectedIndex < tabs.length
+        ? _selectedIndex
+        : tabs.length - 1;
+
+    return Scaffold(
+      body: Row(
+        children: [
+          NavigationRail(
+            selectedIndex: index,
+            onDestinationSelected: (neuerIndex) {
+              setState(() => _selectedIndex = neuerIndex);
+            },
+            labelType: NavigationRailLabelType.all,
+            minWidth: 90,
+            backgroundColor: Colors.white,
+            destinations: [
+              for (final tab in tabs)
+                NavigationRailDestination(
+                  icon: Icon(tab.symbol),
+                  label: Text(tab.titel),
+                ),
+            ],
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: Column(
+              children: [
+                const _Kopfzeile(),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    // IndexedStack erhält den State aller Seiten beim
+                    // Tab-Wechsel (z. B. neu angelegte Kunden).
+                    child: IndexedStack(
+                      index: index,
+                      children: [for (final tab in tabs) tab.seite],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tab {
+  const _Tab({
+    required this.titel,
+    required this.symbol,
+    required this.seite,
+    this.nurAdmin = false,
+  });
+
+  final String titel;
+  final IconData symbol;
+  final Widget seite;
+  final bool nurAdmin;
+}
+
+class _Kopfzeile extends ConsumerStatefulWidget {
+  const _Kopfzeile();
+
+  @override
+  ConsumerState<_Kopfzeile> createState() => _KopfzeileState();
+}
+
+class _KopfzeileState extends ConsumerState<_Kopfzeile> {
+  bool _laedt = false;
+
+  Future<void> _aktualisieren() async {
+    if (_laedt) return;
+
+    setState(() => _laedt = true);
+    final fehler = await ref.read(kundenProvider.notifier).aktualisieren();
+
+    if (!mounted) return;
+    setState(() => _laedt = false);
+
+    if (fehler == null) return;
+
+    final nachricht = fehler is ApiException
+        ? fehler.message
+        : 'Aktualisieren fehlgeschlagen: $fehler';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+    );
+  }
+
+  Future<void> _abmelden() async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Abmelden?'),
+        content: const Text('Möchtest du dich wirklich abmelden?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Abmelden'),
+          ),
+        ],
+      ),
+    );
+
+    if (bestaetigt != true) return;
+
+    await ref.read(authProvider.notifier).abmelden();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final benutzer = ref.watch(aktuellerBenutzerProvider);
+
+    return Container(
+      height: 75,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      color: Colors.white,
+      child: Row(
+        children: [
+          const Text(
+            'WARTUNGSMANAGEMENT',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+          ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Daten neu laden',
+            onPressed: _laedt ? null : _aktualisieren,
+            icon: _laedt
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.account_circle, size: 32),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                benutzer?.name ?? 'Unbekannt',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                benutzer?.rolle.label ?? '',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          const SizedBox(width: 16),
+          IconButton(
+            tooltip: 'Abmelden',
+            onPressed: _abmelden,
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Platzhalter extends StatelessWidget {
+  const _Platzhalter({required this.titel});
+
+  final String titel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        titel,
+        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}

@@ -1,0 +1,121 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wartungs_app/core/plan/plan_transforms.dart';
+import 'package:wartungs_app/models/anlagenplan.dart';
+import 'package:wartungs_app/models/plan_element.dart';
+
+const _plan = Anlagenplan(
+  id: 'plan-1',
+  bereichId: 'bereich-1',
+  name: 'Testplan',
+  breite: 420,
+  hoehe: 297,
+);
+
+PlanElement _element({
+  required String lokalId,
+  String? anlagenId,
+  double x = 0,
+  double y = 0,
+  double breite = 40,
+  double hoehe = 20,
+  double rotation = 0,
+}) {
+  return PlanElement(
+    lokalId: lokalId,
+    planId: 'plan-1',
+    anlagenId: anlagenId,
+    x: x,
+    y: y,
+    breite: breite,
+    hoehe: hoehe,
+    rotation: rotation,
+  );
+}
+
+void main() {
+  test('dreht Elemente und normalisiert auf 0 bis 360 Grad', () {
+    expect(drehen(_element(lokalId: 'a', rotation: 350), 20).rotation, 10);
+    expect(drehen(_element(lokalId: 'a', rotation: 10), -30).rotation, 340);
+    expect(drehen(_element(lokalId: 'a', rotation: 0), 90).rotation, 90);
+  });
+
+  test('skaliert um den Mittelpunkt und begrenzt die Größe', () {
+    final original = _element(
+      lokalId: 'a',
+      x: 100,
+      y: 100,
+      breite: 80,
+      hoehe: 40,
+    );
+
+    final skaliert = skalieren(original, 2, _plan);
+
+    expect(skaliert.breite, 160);
+    expect(skaliert.hoehe, 80);
+    expect(skaliert.x + skaliert.breite / 2, closeTo(140, 0.001));
+    expect(skaliert.y + skaliert.hoehe / 2, closeTo(120, 0.001));
+
+    final winzig = skalieren(original, 0.0001, _plan);
+    expect(winzig.breite, 10);
+    expect(winzig.hoehe, 10);
+  });
+
+  test('Kopien verlieren die Anlagenverknüpfung und werden versetzt', () {
+    final original = _element(
+      lokalId: 'a',
+      anlagenId: 'anlage-1',
+      x: 100,
+      y: 100,
+      breite: 80,
+      hoehe: 40,
+    );
+
+    final kopie = kopieren(original, neueLokalId: 'b', plan: _plan);
+
+    expect(kopie.lokalId, 'b');
+    expect(kopie.anlagenId, isNull);
+    expect(kopie.x, 112);
+    expect(kopie.y, 112);
+  });
+
+  test('Ausrichtung rastet an Mittelpunkten anderer Elemente ein', () {
+    final dragged = _element(lokalId: 'drag', x: 118, y: 110);
+    final other = _element(
+      lokalId: 'other',
+      x: 100,
+      y: 100,
+      breite: 80,
+      hoehe: 40,
+    );
+
+    final ergebnis = mitAusrichtung(
+      element: dragged,
+      neuesX: 118,
+      neuesY: 110,
+      andere: [dragged, other],
+      plan: _plan,
+    );
+
+    expect(ergebnis.x, closeTo(120, 0.001));
+    expect(ergebnis.hilfslinienX, contains(140));
+    expect(ergebnis.y, closeTo(110, 0.001));
+    expect(ergebnis.hilfslinienY, contains(120));
+  });
+
+  test('Ausrichtung rastet an der Planmitte ein', () {
+    final dragged = _element(lokalId: 'drag', x: 190, y: 138);
+
+    final ergebnis = mitAusrichtung(
+      element: dragged,
+      neuesX: 189,
+      neuesY: 138,
+      andere: [dragged],
+      plan: _plan,
+    );
+
+    expect(ergebnis.x, closeTo(190, 0.001));
+    expect(ergebnis.hilfslinienX, contains(210));
+    expect(ergebnis.y, closeTo(138.5, 0.001));
+    expect(ergebnis.hilfslinienY, contains(148.5));
+  });
+}

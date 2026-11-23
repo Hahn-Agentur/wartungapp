@@ -1,0 +1,350 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/stammdaten_lookup.dart';
+import '../models/bereich.dart';
+import '../models/kunde.dart';
+import '../providers/auth_provider.dart';
+import '../providers/kunden_provider.dart';
+import '../services/api_client.dart';
+import '../widgets/detail_zeile.dart';
+import '../widgets/dialogs/bereich_dialog.dart';
+import '../widgets/dialogs/kunde_dialog.dart';
+import 'bereich_details_screen.dart';
+
+class KundenDetailsScreen extends ConsumerWidget {
+  const KundenDetailsScreen({super.key, required this.kundenId});
+
+  final String kundenId;
+
+  void _fehlerZeigen(BuildContext context, Object fehler) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          fehler is ApiException
+              ? fehler.message
+              : 'Aktion fehlgeschlagen: $fehler',
+        ),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  Future<void> _kundeBearbeiten(
+    BuildContext context,
+    WidgetRef ref,
+    Kunde kunde,
+  ) async {
+    final geaenderterKunde = await showDialog<Kunde>(
+      context: context,
+      builder: (context) => KundeDialog(kunde: kunde),
+    );
+
+    if (!context.mounted || geaenderterKunde == null) return;
+
+    try {
+      await ref
+          .read(kundenProvider.notifier)
+          .kundeBearbeiten(kundenId, geaenderterKunde);
+    } catch (fehler) {
+      if (context.mounted) _fehlerZeigen(context, fehler);
+    }
+  }
+
+  Future<void> _bereichBearbeiten(
+    BuildContext context,
+    WidgetRef ref,
+    Bereich bereich,
+  ) async {
+    final bereichId = bereich.id;
+
+    if (bereichId == null) {
+      _fehlerZeigen(
+        context,
+        const ApiException(0, 'Bereich hat keine Server-ID'),
+      );
+      return;
+    }
+
+    final geaenderterBereich = await showDialog<Bereich>(
+      context: context,
+      builder: (context) => BereichDialog(bereich: bereich),
+    );
+
+    if (!context.mounted || geaenderterBereich == null) return;
+
+    try {
+      await ref
+          .read(kundenProvider.notifier)
+          .bereichBearbeiten(bereichId, geaenderterBereich);
+    } catch (fehler) {
+      if (context.mounted) _fehlerZeigen(context, fehler);
+    }
+  }
+
+  Future<void> _bereichHinzufuegen(BuildContext context, WidgetRef ref) async {
+    final neuerBereich = await showDialog<Bereich>(
+      context: context,
+      builder: (context) => const BereichDialog(),
+    );
+
+    if (!context.mounted || neuerBereich == null) return;
+
+    try {
+      await ref
+          .read(kundenProvider.notifier)
+          .bereichHinzufuegen(kundenId, neuerBereich);
+    } catch (fehler) {
+      if (context.mounted) _fehlerZeigen(context, fehler);
+    }
+  }
+
+  Future<void> _bereichLoeschen(
+    BuildContext context,
+    WidgetRef ref,
+    Bereich bereich,
+  ) async {
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Bereich löschen?'),
+          content: Text('Möchtest du "${bereich.name}" wirklich löschen?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Löschen'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!context.mounted || bestaetigt != true) return;
+
+    final bereichId = bereich.id;
+
+    if (bereichId == null) {
+      _fehlerZeigen(
+        context,
+        const ApiException(0, 'Bereich hat keine Server-ID'),
+      );
+      return;
+    }
+
+    try {
+      await ref
+          .read(kundenProvider.notifier)
+          .bereichLoeschen(kundenId, bereichId);
+    } catch (fehler) {
+      if (context.mounted) _fehlerZeigen(context, fehler);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kundenAsync = ref.watch(kundenProvider);
+
+    return kundenAsync.when(
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (fehler, _) => Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text('Fehler: $fehler')),
+      ),
+      data: (kunden) {
+        final kunde = findeKunde(kunden, kundenId);
+
+        if (kunde == null) {
+          return const Scaffold(
+            body: Center(child: Text('Kunde nicht gefunden.')),
+          );
+        }
+
+        return _Inhalt(
+          kunde: kunde,
+          istAdmin: ref.watch(aktuellerBenutzerProvider)?.istAdmin ?? false,
+          kundeBearbeiten: () => _kundeBearbeiten(context, ref, kunde),
+          bereichHinzufuegen: () => _bereichHinzufuegen(context, ref),
+          bereichBearbeiten: (bereich) =>
+              _bereichBearbeiten(context, ref, bereich),
+          bereichLoeschen: (bereich) => _bereichLoeschen(context, ref, bereich),
+        );
+      },
+    );
+  }
+}
+
+class _Inhalt extends StatelessWidget {
+  const _Inhalt({
+    required this.kunde,
+    required this.istAdmin,
+    required this.kundeBearbeiten,
+    required this.bereichHinzufuegen,
+    required this.bereichBearbeiten,
+    required this.bereichLoeschen,
+  });
+
+  final Kunde kunde;
+  final bool istAdmin;
+  final VoidCallback kundeBearbeiten;
+  final VoidCallback bereichHinzufuegen;
+  final void Function(Bereich bereich) bereichBearbeiten;
+  final void Function(Bereich bereich) bereichLoeschen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(kunde.name),
+        actions: [
+          if (istAdmin)
+            IconButton(
+              tooltip: 'Kunde bearbeiten',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: kundeBearbeiten,
+            ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Kundendetails',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DetailZeile(titel: 'Kundennummer', wert: kunde.nummer),
+                    DetailZeile(titel: 'Firma', wert: kunde.name),
+                    DetailZeile(titel: 'Anschrift', wert: kunde.adresse),
+                    DetailZeile(
+                      titel: 'Ansprechpartner',
+                      wert: kunde.ansprechpartner,
+                    ),
+                    DetailZeile(titel: 'Telefon', wert: kunde.telefon),
+                    DetailZeile(titel: 'E-Mail', wert: kunde.email),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kundenbereiche',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (istAdmin)
+                  FilledButton.icon(
+                    onPressed: bereichHinzufuegen,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Bereich hinzufügen'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 15),
+            Expanded(
+              child: kunde.bereiche.isEmpty
+                  ? const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.factory_outlined,
+                            size: 55,
+                            color: Colors.grey,
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'Noch keine Bereiche vorhanden',
+                            style: TextStyle(fontSize: 18),
+                          ),
+                          Text(
+                            'Lege den ersten Produktionsbereich an.',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: kunde.bereiche.length,
+                      itemBuilder: (context, index) {
+                        final bereich = kunde.bereiche[index];
+
+                        return Card(
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.all(14),
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.factory),
+                            ),
+                            title: Text(
+                              bereich.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                            subtitle: Text(
+                              bereich.beschreibung.isEmpty
+                                  ? 'Keine Beschreibung'
+                                  : bereich.beschreibung,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (istAdmin)
+                                  IconButton(
+                                    tooltip: 'Bereich bearbeiten',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => bereichBearbeiten(bereich),
+                                  ),
+                                if (istAdmin)
+                                  IconButton(
+                                    tooltip: 'Bereich löschen',
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.red,
+                                    ),
+                                    onPressed: () => bereichLoeschen(bereich),
+                                  ),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                            onTap: bereich.id == null
+                                ? null
+                                : () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            BereichDetailsScreen(
+                                              bereichId: bereich.id!,
+                                            ),
+                                      ),
+                                    );
+                                  },
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

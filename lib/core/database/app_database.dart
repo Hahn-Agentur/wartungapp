@@ -1,0 +1,204 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
+
+part 'app_database.g.dart';
+
+/// Schlüssel/Wert-Ablage für lokale Metadaten (z. B. Geräte-ID).
+class LocalMeta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// Noch nicht synchronisierte Änderungen (Offline-Outbox).
+class OutboxEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get clientOpId => text().unique()();
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+  TextColumn get operation => text()();
+  IntColumn get baseRevision => integer().withDefault(const Constant(0))();
+  TextColumn get payload => text()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Sync-Konflikte zur manuellen Auflösung.
+class SyncConflicts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+  TextColumn get localPayload => text()();
+  TextColumn get serverPayload => text()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Lokal gespeicherte Wartungsberichte (Snapshot als JSON).
+@DataClassName('BerichtZeile')
+class Berichte extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get kundeName => text()();
+  TextColumn get bereichName => text()();
+  DateTimeColumn get zeitraumVon => dateTime().nullable()();
+  DateTimeColumn get zeitraumBis => dateTime().nullable()();
+  DateTimeColumn get erstelltAm => dateTime()();
+  TextColumn get daten => text()();
+}
+
+/// Lokal gespeicherte Komponenten-Fotoanhänge.
+@DataClassName('KomponentenFotoZeile')
+class KomponentenFotos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get komponenteId => text()();
+  TextColumn get serverFotoId => text().nullable()();
+  TextColumn get pfad => text()();
+  TextColumn get beschreibung => text()();
+  TextColumn get mimeTyp => text()();
+  DateTimeColumn get aufgenommenAm => dateTime()();
+}
+
+@DriftDatabase(
+  tables: [LocalMeta, OutboxEntries, SyncConflicts, Berichte, KomponentenFotos],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(_openConnection());
+
+  /// Für Tests: `AppDatabase.forTesting(NativeDatabase.memory())`.
+  AppDatabase.forTesting(super.executor);
+
+  @override
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) => migrator.createAll(),
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(berichte);
+      }
+      if (from < 3) {
+        await migrator.createTable(komponentenFotos);
+      }
+    },
+  );
+
+  Future<List<KomponentenFotoZeile>> komponentenFotosLaden() {
+    return (select(
+      komponentenFotos,
+    )..orderBy([(t) => OrderingTerm.asc(t.aufgenommenAm)])).get();
+  }
+
+  Future<int> komponentenFotoSpeichern(KomponentenFotosCompanion eintrag) {
+    return into(komponentenFotos).insert(eintrag);
+  }
+
+  Future<void> komponentenFotoAktualisieren(
+    int id, {
+    required String beschreibung,
+  }) {
+    return (update(komponentenFotos)..where((t) => t.id.equals(id))).write(
+      KomponentenFotosCompanion(beschreibung: Value(beschreibung)),
+    );
+  }
+
+  Future<void> komponentenFotoLoeschen(int id) {
+    return (delete(komponentenFotos)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<List<KomponentenFotoZeile>> komponentenFotosFuerKomponente(
+    String komponenteId,
+  ) {
+    return (select(
+      komponentenFotos,
+    )..where((t) => t.komponenteId.equals(komponenteId))).get();
+  }
+
+  Future<void> komponentenFotosFuerKomponenteLoeschen(String komponenteId) {
+    return (delete(
+      komponentenFotos,
+    )..where((t) => t.komponenteId.equals(komponenteId))).go();
+  }
+
+  Future<List<BerichtZeile>> berichteLaden() {
+    return (select(
+      berichte,
+    )..orderBy([(t) => OrderingTerm.desc(t.erstelltAm)])).get();
+  }
+
+  Future<int> berichtSpeichern(BerichteCompanion eintrag) {
+    return into(berichte).insert(eintrag);
+  }
+
+  Future<void> berichtLoeschen(int id) {
+    return (delete(berichte)..where((t) => t.id.equals(id))).go();
+  }
+
+  static const _anlagenFotoPraefix = 'anlagenfoto:';
+
+  /// Liefert alle lokal gespeicherten Anlagenfoto-Pfade, indiziert nach
+  /// Anlagen-ID.
+  Future<Map<String, String>> anlagenFotosLaden() async {
+    final zeilen = await (select(
+      localMeta,
+    )..where((t) => t.key.like('$_anlagenFotoPraefix%'))).get();
+
+    return {
+      for (final zeile in zeilen)
+        zeile.key.substring(_anlagenFotoPraefix.length): zeile.value,
+    };
+  }
+
+  Future<String?> anlagenFotoPfad(String anlagenId) async {
+    final zeile =
+        await (select(localMeta)
+              ..where((t) => t.key.equals('$_anlagenFotoPraefix$anlagenId')))
+            .getSingleOrNull();
+
+    return zeile?.value;
+  }
+
+  Future<void> anlagenFotoSpeichern(String anlagenId, String pfad) async {
+    await into(localMeta).insertOnConflictUpdate(
+      LocalMetaCompanion.insert(
+        key: '$_anlagenFotoPraefix$anlagenId',
+        value: pfad,
+      ),
+    );
+  }
+
+  Future<void> anlagenFotoLoeschen(String anlagenId) async {
+    await (delete(
+      localMeta,
+    )..where((t) => t.key.equals('$_anlagenFotoPraefix$anlagenId'))).go();
+  }
+
+  Future<String> geraeteId() async {
+    const schluessel = 'geraete_id';
+    final vorhanden = await (select(
+      localMeta,
+    )..where((t) => t.key.equals(schluessel))).getSingleOrNull();
+
+    if (vorhanden != null) return vorhanden.value;
+
+    final neueId = const Uuid().v4();
+    await into(localMeta)
+        .insert(LocalMetaCompanion.insert(key: schluessel, value: neueId));
+
+    return neueId;
+  }
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final verzeichnis = await getApplicationDocumentsDirectory();
+    final datei = File(p.join(verzeichnis.path, 'wartungs_app.sqlite'));
+
+    return NativeDatabase.createInBackground(datei);
+  });
+}

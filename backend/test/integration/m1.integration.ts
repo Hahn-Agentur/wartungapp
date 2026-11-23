@@ -1,0 +1,596 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import bcrypt from 'bcryptjs';
+import EmbeddedPostgres from 'embedded-postgres';
+import { runner } from 'node-pg-migrate';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { Database } from '../../src/db/pool.js';
+import { createDatabase, createPool } from '../../src/db/pool.js';
+import { createApp } from '../../src/http/app.js';
+
+const PORT = 55432;
+const DATENBANK = 'wartung_it';
+const VERBINDUNG = `postgres://wartung:wartung@localhost:${PORT}/${DATENBANK}`;
+
+let pg: EmbeddedPostgres;
+let pool: ReturnType<typeof createPool>;
+let db: Database;
+let app: ReturnType<typeof createApp>;
+
+let adminToken: string;
+let technikerToken: string;
+
+let kundenId: string;
+let bereichId: string;
+let anlagenId: string;
+let komponenteId: string;
+
+async function anmelden(email: string, passwort: string): Promise<string> {
+  const antwort = await request(app)
+    .post('/api/auth/login')
+    .send({ email, passwort });
+
+  expect(antwort.status).toBe(200);
+  return antwort.body.accessToken as string;
+}
+
+beforeAll(async () => {
+  const datenVerzeichnis = path.join(
+    os.tmpdir(),
+    `wartung-it-${crypto.randomUUID()}`,
+  );
+
+  pg = new EmbeddedPostgres({
+    databaseDir: datenVerzeichnis,
+    user: 'wartung',
+    password: 'wartung',
+    port: PORT,
+    persistent: false,
+    autoRehydrateSymlinks: true,
+  });
+
+  await pg.initialise();
+  await pg.start();
+  await pg.createDatabase(DATENBANK);
+
+  await runner({
+    databaseUrl: VERBINDUNG,
+    dir: path.resolve(process.cwd(), 'migrations'),
+    direction: 'up',
+    migrationsTable: 'pgmigrations',
+    count: Number.MAX_SAFE_INTEGER,
+    log: () => {},
+  });
+
+  pool = createPool(VERBINDUNG, { max: 5 });
+  db = createDatabase(pool);
+  app = createApp({ db });
+
+  const passwortHash = await bcrypt.hash('geheim1234', 4);
+  const benutzer = await db.query<{ id: string; rolle: string }>(
+    `INSERT INTO app.benutzer (name, email, passwort_hash, rolle)
+     VALUES ('Admin', 'admin@it.local', $1, 'admin'),
+            ('Techniker', 'techniker@it.local', $1, 'techniker')
+     RETURNING id, rolle`,
+    [passwortHash],
+  );
+
+  expect(benutzer.rowCount).toBe(2);
+
+  adminToken = await anmelden('admin@it.local', 'geheim1234');
+  technikerToken = await anmelden('techniker@it.local', 'geheim1234');
+});
+
+afterAll(async () => {
+  await pool?.end();
+  await pg?.stop();
+  await fs.rm(path.resolve(process.cwd(), 'uploads-test'), {
+    recursive: true,
+    force: true,
+  });
+});
+
+describe('Stammdaten und RBAC', () => {
+  it('legt Kunde, Bereich, Anlage und Komponente als Admin an', async () => {
+    const kunde = await request(app)
+      .post('/api/kunden')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Integration GmbH', nummer: 'IT-1' });
+
+    expect(kunde.status).toBe(201);
+    kundenId = kunde.body.id;
+
+    const bereich = await request(app)
+      .post('/api/bereiche')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ kundenId, name: 'Halle' });
+
+    expect(bereich.status).toBe(201);
+    bereichId = bereich.body.id;
+
+    const anlage = await request(app)
+      .post('/api/anlagen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        bereicheId: bereich.body.id,
+        name: 'Presse',
+        nummer: 'A-IT',
+      });
+
+    expect(anlage.status).toBe(201);
+    anlagenId = anlage.body.id;
+
+    const komponente = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        anlagenId: anlage.body.id,
+        name: 'Pumpe',
+        nummer: 'K-IT',
+      });
+
+    expect(komponente.status).toBe(201);
+    expect(komponente.body.status).toBe('inOrdnung');
+    komponenteId = komponente.body.id;
+  });
+
+  it('verhindert Stammdatenänderungen durch Techniker', async () => {
+    const antwort = await request(app)
+      .post('/api/kunden')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ name: 'Verboten', nummer: 'IT-2' });
+
+    expect(antwort.status).toBe(403);
+  });
+
+  it('verweigert Anfragen ohne Token', async () => {
+    const antwort = await request(app).get('/api/kunden');
+
+    expect(antwort.status).toBe(401);
+  });
+});
+
+describe('Wartung und Historie', () => {
+  it('erlaubt Technikern den Statuswechsel und schreibt Historie', async () => {
+    const antwort = await request(app)
+      .post(`/api/komponenten/${komponenteId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ neuerStatus: 'nichtInOrdnung', bemerkung: 'Leckage' });
+
+    expect(antwort.status).toBe(201);
+    expect(antwort.body.historie).toMatchObject({
+      alterStatus: 'inOrdnung',
+      neuerStatus: 'nichtInOrdnung',
+      bemerkung: 'Leckage',
+      komponenteName: 'Pumpe',
+    });
+  });
+
+  it('liefert die Historie gefiltert und in absteigender Reihenfolge', async () => {
+    const antwort = await request(app)
+      .get(`/api/wartungshistorie?komponenteId=${komponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body).toHaveLength(1);
+    expect(antwort.body[0].neuerStatus).toBe('nichtInOrdnung');
+  });
+
+  it('verhindert das Ändern von Historieneinträgen in der Datenbank', async () => {
+    await expect(
+      db.query('UPDATE app.wartungshistorie SET bemerkung = $1', ['manipuliert']),
+    ).rejects.toMatchObject({ code: '55000' });
+  });
+
+  it('speichert und liefert Fotos', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    const hochladen = await request(app)
+      .post('/api/fotos')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .field('komponenteId', komponenteId)
+      .field('clientFotoId', 'it-foto-1')
+      .attach('foto', png, 'test.png');
+
+    expect(hochladen.status).toBe(201);
+    expect(hochladen.body.mimeTyp).toBe('image/png');
+
+    const datei = await request(app)
+      .get(hochladen.body.dateiUrl)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(datei.status).toBe(200);
+    expect(datei.headers['content-type']).toContain('image/png');
+  });
+});
+
+describe('Synchronisierung', () => {
+  it('liefert einen vollständigen Snapshot', async () => {
+    const antwort = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body.kunden).toHaveLength(1);
+    expect(antwort.body.komponenten).toHaveLength(1);
+    expect(antwort.body.wartungshistorie).toHaveLength(1);
+    expect(antwort.body.fotos).toHaveLength(1);
+    expect(antwort.body.cursor).toBeGreaterThan(0);
+  });
+
+  it('verarbeitet Statusoperationen idempotent', async () => {
+    const operation = {
+      deviceId: 'it-geraet',
+      operationen: [
+        {
+          clientOpId: 'it-op-1',
+          entity: 'status',
+          entityId: komponenteId,
+          operation: 'update',
+          payload: { neuerStatus: 'inOrdnung', bemerkung: 'behoben' },
+        },
+      ],
+    };
+
+    const erst = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send(operation);
+
+    expect(erst.status).toBe(200);
+    expect(erst.body.ergebnisse[0]).toMatchObject({
+      clientOpId: 'it-op-1',
+      status: 'applied',
+    });
+
+    const zweit = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send(operation);
+
+    expect(zweit.status).toBe(200);
+    expect(zweit.body.ergebnisse[0]).toMatchObject({
+      clientOpId: 'it-op-1',
+      status: 'applied',
+    });
+
+    const historie = await request(app)
+      .get(`/api/wartungshistorie?komponenteId=${komponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(historie.body).toHaveLength(2);
+  });
+
+  it('weist Techniker bei Stammdatenoperationen ab', async () => {
+    const antwort = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({
+        deviceId: 'it-geraet',
+        operationen: [
+          {
+            clientOpId: 'it-op-2',
+            entity: 'kunde',
+            operation: 'create',
+            payload: { name: 'Sync GmbH', nummer: 'IT-3' },
+          },
+        ],
+      });
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body.ergebnisse[0]).toMatchObject({
+      clientOpId: 'it-op-2',
+      status: 'rejected',
+    });
+  });
+
+  it('meldet Revisionskonflikte', async () => {
+    const antwort = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        deviceId: 'it-geraet',
+        operationen: [
+          {
+            clientOpId: 'it-op-3',
+            entity: 'kunde',
+            entityId: kundenId,
+            operation: 'update',
+            baseRevision: 99,
+            payload: { name: 'Konflikt GmbH' },
+          },
+        ],
+      });
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body.ergebnisse[0]).toMatchObject({
+      clientOpId: 'it-op-3',
+      status: 'conflict',
+      serverRevision: 1,
+    });
+  });
+});
+
+describe('Anlagenpläne', () => {
+  it('legt einen Plan und ein Element an und filtert nach Bereich/Plan', async () => {
+    const plan = await request(app)
+      .post('/api/anlagenplaene')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ bereichId, name: 'IT-Anlagenplan' });
+
+    expect(plan.status).toBe(201);
+    expect(plan.body.breite).toBe(420);
+
+    const liste = await request(app)
+      .get(`/api/anlagenplaene?bereichId=${bereichId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(liste.status).toBe(200);
+    expect(liste.body).toHaveLength(1);
+
+    const element = await request(app)
+      .post('/api/plan-elemente')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        planId: plan.body.id,
+        anlagenId,
+        geometrie: {
+          primitive: [
+            { typ: 'rechteck', x: 0, y: 0, breite: 1, hoehe: 1 },
+          ],
+        },
+        x: 10,
+        y: 10,
+        breite: 80,
+        hoehe: 50,
+      });
+
+    expect(element.status).toBe(201);
+    expect(element.body.anlagenId).toBe(anlagenId);
+
+    const elemente = await request(app)
+      .get(`/api/plan-elemente?planId=${plan.body.id}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(elemente.status).toBe(200);
+    expect(elemente.body).toHaveLength(1);
+    expect(elemente.body[0].anlagenId).toBe(anlagenId);
+  });
+
+  it('erlaubt Entwürfe ohne Anlage und weist Techniker beim Anlegen ab', async () => {
+    const plan = await request(app)
+      .get(`/api/anlagenplaene?bereichId=${bereichId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    const entwurf = await request(app)
+      .post('/api/plan-elemente')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        planId: plan.body[0].id,
+        geometrie: { primitive: [] },
+        x: 120,
+        y: 10,
+        breite: 60,
+        hoehe: 40,
+      });
+
+    expect(entwurf.status).toBe(201);
+    expect(entwurf.body.anlagenId).toBeNull();
+
+    const techniker = await request(app)
+      .post('/api/anlagenplaene')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ bereichId, name: 'Verboten' });
+
+    expect(techniker.status).toBe(403);
+  });
+
+  it('speichert Planelemente über den Sync-Push', async () => {
+    const planListe = await request(app)
+      .get(`/api/anlagenplaene?bereichId=${bereichId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    const planId = planListe.body[0].id;
+
+    const create = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        deviceId: 'it-plan',
+        operationen: [
+          {
+            clientOpId: 'it-plan-create-1',
+            entity: 'plan_element',
+            operation: 'create',
+            payload: {
+              planId,
+              x: 20,
+              y: 20,
+              breite: 60,
+              hoehe: 40,
+              geometrie: { primitive: [] },
+            },
+          },
+        ],
+      });
+
+    expect(create.status).toBe(200);
+    expect(create.body.ergebnisse[0].status).toBe('applied');
+
+    const elementId = create.body.ergebnisse[0].serverPayload.id;
+
+    const update = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        deviceId: 'it-plan',
+        operationen: [
+          {
+            clientOpId: 'it-plan-update-1',
+            entity: 'plan_element',
+            entityId: elementId,
+            operation: 'update',
+            baseRevision: 1,
+            payload: { x: 30, y: 30 },
+          },
+        ],
+      });
+
+    expect(update.status).toBe(200);
+    expect(update.body.ergebnisse[0].status).toBe('applied');
+
+    const remove = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        deviceId: 'it-plan',
+        operationen: [
+          {
+            clientOpId: 'it-plan-delete-1',
+            entity: 'plan_element',
+            entityId: elementId,
+            operation: 'delete',
+            baseRevision: 2,
+            payload: {},
+          },
+        ],
+      });
+
+    expect(remove.status).toBe(200);
+    expect(remove.body.ergebnisse[0].status).toBe('applied');
+  });
+
+  it('liefert Pläne im Sync-Snapshot', async () => {
+    const snapshot = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(snapshot.status).toBe(200);
+    expect(Array.isArray(snapshot.body.anlagenplaene)).toBe(true);
+    expect(snapshot.body.anlagenplaene.length).toBeGreaterThan(0);
+    expect(Array.isArray(snapshot.body.planElemente)).toBe(true);
+    expect(Array.isArray(snapshot.body.planSymbole)).toBe(true);
+  });
+});
+
+describe('Anlagenvorlagen', () => {
+  let symbolId: string;
+
+  it('legt eine Vorlage als Admin an und ändert sie', async () => {
+    const create = await request(app)
+      .post('/api/plan-symbole')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        schluessel: 'it-vorlage',
+        name: 'IT Vorlage',
+        kategorie: 'Test',
+        geometrie: { primitive: [] },
+        standardBreite: 50,
+        standardHoehe: 30,
+        empfohlenerAnlagentyp: 'IT-Typ',
+      });
+
+    expect(create.status).toBe(201);
+    expect(create.body.schluessel).toBe('it-vorlage');
+    symbolId = create.body.id;
+
+    const patch = await request(app)
+      .patch(`/api/plan-symbole/${symbolId}`)
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'IT Vorlage geändert', baseRevision: 1 });
+
+    expect(patch.status).toBe(200);
+    expect(patch.body.name).toBe('IT Vorlage geändert');
+  });
+
+  it('weist Techniker beim Anlegen von Vorlagen ab', async () => {
+    const antwort = await request(app)
+      .post('/api/plan-symbole')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ name: 'Verboten' });
+
+    expect(antwort.status).toBe(403);
+  });
+
+  it('löscht eine Vorlage als Admin', async () => {
+    const antwort = await request(app)
+      .delete(`/api/plan-symbole/${symbolId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(204);
+  });
+});
+
+describe('Komponentenrechte', () => {
+  let eigeneKomponenteId: string;
+
+  it('Techniker legt eine Komponente an', async () => {
+    const antwort = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({
+        anlagenId,
+        name: 'Techniker-Komponente',
+        nummer: 'TK-1',
+      });
+
+    expect(antwort.status).toBe(201);
+    expect(antwort.body.erstelltVon).toBeTruthy();
+    eigeneKomponenteId = antwort.body.id;
+  });
+
+  it('Techniker bearbeitet Felder, aber nicht den Status per PATCH', async () => {
+    const patch = await request(app)
+      .patch(`/api/komponenten/${eigeneKomponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({
+        name: 'Techniker-Komponente neu',
+        status: 'nichtInOrdnung',
+        baseRevision: 1,
+      });
+
+    expect(patch.status).toBe(200);
+    expect(patch.body.name).toBe('Techniker-Komponente neu');
+    expect(patch.body.status).toBe('inOrdnung');
+  });
+
+  it('Techniker darf fremde Komponente nicht löschen', async () => {
+    const antwort = await request(app)
+      .delete(`/api/komponenten/${komponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(antwort.status).toBe(403);
+  });
+
+  it('Techniker darf eigene Komponente löschen', async () => {
+    const antwort = await request(app)
+      .delete(`/api/komponenten/${eigeneKomponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(antwort.status).toBe(204);
+  });
+
+  it('Techniker ändert Status und erzeugt Historie', async () => {
+    const antwort = await request(app)
+      .post(`/api/komponenten/${komponenteId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ neuerStatus: 'inBeobachtung', bemerkung: 'IT Test' });
+
+    expect(antwort.status).toBe(201);
+    expect(antwort.body.komponente.status).toBe('inBeobachtung');
+
+    const historie = await request(app)
+      .get(`/api/wartungshistorie?komponenteId=${komponenteId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(historie.body.length).toBeGreaterThan(0);
+  });
+});

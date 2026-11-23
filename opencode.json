@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai",
+  "instructions": ["AGENTS.md"],
+  "lsp": {
+    "dart": {
+      "command": ["dart", "language-server", "--protocol=lsp"],
+      "extensions": [".dart"]
+    }
+  },
+  "formatter": {
+    "dart": {
+      "command": ["dart", "format", "$FILE"],
+      "extensions": [".dart"]
+    }
+  },
+  "watcher": {
+    "ignore": [
+      ".dart_tool/**",
+      "build/**",
+      ".idea/**",
+      ".gradle/**",
+      "linux/flutter/ephemeral/**",
+      "android/.gradle/**",
+      "**/*.g.dart",
+      "**/*.freezed.dart"
+    ]
+  },
+  "permission": {
+    "bash": {
+      "flutter analyze*": "allow",
+      "flutter test*": "allow",
+      "dart format*": "allow",
+      "dart run build_runner*": "allow",
+      "flutter pub get": "allow",
+      "git status": "allow",
+      "git diff*": "allow"
+    }
+  }
+}

@@ -1,0 +1,1023 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wartungs_app/core/database/app_database.dart';
+import 'package:wartungs_app/core/database/database_provider.dart';
+import 'package:wartungs_app/main.dart';
+import 'package:wartungs_app/models/benutzer.dart';
+import 'package:wartungs_app/models/bericht.dart';
+import 'package:wartungs_app/models/komponenten_foto.dart';
+import 'package:wartungs_app/models/komponenten_status.dart';
+import 'package:wartungs_app/providers/anlagen_foto_provider.dart';
+import 'package:wartungs_app/providers/auth_provider.dart';
+import 'package:wartungs_app/providers/komponenten_foto_provider.dart';
+import 'package:wartungs_app/providers/server_provider.dart';
+import 'package:wartungs_app/services/api_client.dart';
+import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
+import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
+import 'package:wartungs_app/widgets/foto_vorschau_dialog.dart';
+
+import 'helpers/fake_anlagen_foto_service.dart';
+import 'helpers/fake_api_client.dart';
+import 'helpers/fake_komponenten_foto_service.dart';
+
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  Future<Benutzer?> build() async => testBenutzer;
+}
+
+class _FakeTechnikerAuthNotifier extends AuthNotifier {
+  @override
+  Future<Benutzer?> build() async => const Benutzer(
+    id: 'techniker-1',
+    name: 'Test Techniker',
+    email: 'techniker@test.local',
+    rolle: BenutzerRolle.techniker,
+  );
+}
+
+class _FehlschlagenderApiClient extends FakeApiClient {
+  @override
+  Future<LoginErgebnis> anmelden(String email, String passwort) async {
+    throw const ApiException(401, 'E-Mail oder Passwort ist falsch');
+  }
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  testWidgets('zeigt ohne Sitzung den Login', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
+          serverUrlStoreProvider.overrideWithValue(InMemoryServerUrlStore()),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anmelden'), findsWidgets);
+    expect(find.text('WARTUNGSMANAGEMENT'), findsOneWidget);
+  });
+
+  testWidgets('bleibt bei fehlgeschlagener Anmeldung auf dem Login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(_FehlschlagenderApiClient()),
+          tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
+          serverUrlStoreProvider.overrideWithValue(InMemoryServerUrlStore()),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@wartung.local',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'falsch');
+    await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anmelden'), findsWidgets);
+    expect(find.text('E-Mail oder Passwort ist falsch'), findsOneWidget);
+  });
+
+  testWidgets('App startet angemeldet mit Dashboard und Navigation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('WARTUNGSMANAGEMENT'), findsOneWidget);
+    expect(find.text('Dashboard'), findsWidgets);
+    expect(
+      find.text('Übersicht aller Kunden und Wartungsaktivitäten'),
+      findsOneWidget,
+    );
+    expect(find.text('Test Admin'), findsOneWidget);
+  });
+
+  testWidgets('navigiert per ID vom Kunden bis zur Anlage', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kundenverwaltung'), findsOneWidget);
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kundendetails'), findsOneWidget);
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagen in diesem Bereich'), findsOneWidget);
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Anlagenkomponenten'), findsOneWidget);
+  });
+
+  testWidgets('Admin bearbeitet eine Anlage über den Dialog', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Anlage bearbeiten'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlage bearbeiten'), findsOneWidget);
+
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Neue Presse',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neue Presse'), findsOneWidget);
+  });
+
+  testWidgets('Admin bearbeitet Kunde und Bereich über die Dialoge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Kunde bearbeiten').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kunde bearbeiten'), findsOneWidget);
+
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Neue Firma',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neue Firma'), findsOneWidget);
+
+    await tester.tap(find.text('Neue Firma'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kundendetails'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Bereich bearbeiten'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bereich bearbeiten'), findsOneWidget);
+
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Neue Halle',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neue Halle'), findsOneWidget);
+  });
+
+  testWidgets('öffnet den Anlagenplan und springt zur Anlage', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anlagenplan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagenplan'), findsOneWidget);
+    expect(find.text('A-100'), findsOneWidget);
+
+    await tester.tap(find.text('A-100'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Anlagenkomponenten'), findsOneWidget);
+  });
+
+  testWidgets('platziert eine Vorlage, nutzt Undo/Redo und speichert', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anlagenplan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Plan bearbeiten'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagenplan bearbeiten'), findsOneWidget);
+
+    await tester.tap(find.text('Rollenbahn'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('plan-editor-canvas')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entwurf'), findsWidgets);
+    expect(find.textContaining('Ungespeicherte Änderungen'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Rückgängig'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entwurf'), findsNothing);
+
+    await tester.tap(find.byTooltip('Wiederholen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entwurf'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plan gespeichert.'), findsOneWidget);
+    expect(find.textContaining('Gespeichert'), findsWidgets);
+  });
+
+  testWidgets('gedrehte Elemente verschieben sich in die richtige Richtung', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anlagenplan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Plan bearbeiten'));
+    await tester.pumpAndSettle();
+
+    final elementFinder = find.byKey(
+      const ValueKey('plan-element-planelement-1'),
+    );
+
+    expect(elementFinder, findsOneWidget);
+
+    await tester.tap(elementFinder);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '+90°'));
+    await tester.pumpAndSettle();
+
+    final vorher = tester.getCenter(elementFinder);
+
+    await tester.drag(elementFinder, const Offset(-60, 0));
+    await tester.pumpAndSettle();
+
+    final nachher = tester.getCenter(elementFinder);
+
+    expect(nachher.dx, lessThan(vorher.dx - 10));
+    expect((nachher.dy - vorher.dy).abs(), lessThan(10));
+  });
+
+  testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Vorlagen'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Techniker sieht den Vorlagen-Tab nicht', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeTechnikerAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Vorlagen'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Anlagentyp ist ein Dropdown aus den Vorlagen', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anlage hinzufügen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neue Anlage anlegen'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rollenbahn'), findsOneWidget);
+
+    await tester.tap(find.text('Rollenbahn'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Abbrechen'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Techniker darf Komponenten bearbeiten und Status ändern', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeTechnikerAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Komponente hinzufügen'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Status ändern'), findsOneWidget);
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    expect(find.text('Löschen'), findsNothing);
+
+    await tester.tap(find.text('Status ändern'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<KomponentenStatus>));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nicht in Ordnung').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nicht in Ordnung'), findsWidgets);
+  });
+
+  testWidgets('Anlage zeigt Historie und öffnet die Gesamtansicht', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wartungshistorie'), findsOneWidget);
+
+    await tester.tap(find.text('Wartungshistorie'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Leckage festgestellt'), findsOneWidget);
+
+    await tester.tap(find.text('Gesamte Historie anzeigen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Historie – Hydraulikpresse'), findsOneWidget);
+    expect(find.textContaining('Leckage festgestellt'), findsWidgets);
+  });
+
+  testWidgets('Berichte-Tab erstellt, zeigt und löscht einen Bericht', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Berichte'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bericht erzeugen'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muster Industrie GmbH').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produktion').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Bericht erstellen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bericht erstellt.'), findsOneWidget);
+    expect(
+      find.textContaining('Muster Industrie GmbH – Produktion'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Anschauen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wartungsbericht'), findsWidgets);
+    expect(find.textContaining('A-100'), findsWidgets);
+    expect(find.text('1 OK'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Bericht löschen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Noch keine Berichte erstellt.'), findsOneWidget);
+  });
+
+  testWidgets('Komponentenfoto als Anhang und Vorschau', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final datenbank = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await datenbank.komponentenFotoSpeichern(
+      KomponentenFotosCompanion.insert(
+        komponenteId: 'komponente-1',
+        pfad: '/nicht/vorhanden.png',
+        beschreibung: 'Defekt Antrieb',
+        mimeTyp: 'image/png',
+        aufgenommenAm: DateTime(2026, 1, 1),
+      ),
+    );
+
+    addTearDown(datenbank.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(datenbank),
+          komponentenFotoServiceProvider.overrideWithValue(
+            FakeKomponentenFotoService(),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Defekt Antrieb'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Foto anhängen'), findsOneWidget);
+  });
+
+  testWidgets('FotoVorschauDialog zeigt Zoom-Ansicht und Aktionen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final bildBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGA'
+      'hKmMIQAAAABJRU5ErkJggg==',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FotoVorschauDialog(
+          foto: const KomponentenFoto(
+            id: 1,
+            komponenteId: 'komponente-1',
+            pfad: '/nicht/vorhanden.png',
+            beschreibung: 'Defekt Antrieb',
+            mimeTyp: 'image/png',
+          ),
+          bild: MemoryImage(bildBytes),
+          onBeschreibungAendern: (beschreibung) async => null,
+          onLoeschen: () async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Defekt Antrieb'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.byTooltip('Foto löschen'), findsOneWidget);
+    expect(find.byTooltip('Beschreibung bearbeiten'), findsOneWidget);
+  });
+
+  testWidgets('TextEingabeDialog übernimmt Starttext und liefert Eingabe', (
+    tester,
+  ) async {
+    String? ergebnis;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              ergebnis = await showDialog<String>(
+                context: context,
+                builder: (dialogContext) => const TextEingabeDialog(
+                  titel: 'Test',
+                  label: 'Beschreibung',
+                  initialText: 'Defekt',
+                ),
+              );
+            },
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Öffnen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Defekt'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Defekt Antrieb');
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(ergebnis, 'Defekt Antrieb');
+  });
+
+  testWidgets('BerichtFotoKachel zeigt Bild und Beschreibung', (tester) async {
+    final bildBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGA'
+      'hKmMIQAAAABJRU5ErkJggg==',
+    );
+
+    var geoeffnet = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BerichtFotoKachel(
+            foto: const BerichtFoto(
+              beschreibung: 'Defekt Antrieb',
+              pfad: '/nicht/vorhanden.png',
+              mimeTyp: 'image/png',
+            ),
+            bild: MemoryImage(bildBytes),
+            onOeffnen: () => geoeffnet = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Defekt Antrieb'), findsOneWidget);
+
+    await tester.tap(find.byType(BerichtFotoKachel));
+    await tester.pumpAndSettle();
+
+    expect(geoeffnet, isTrue);
+  });
+
+  testWidgets('FotoVorschauDialog ist schreibgeschützt ohne Aktionen', (
+    tester,
+  ) async {
+    final bildBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGA'
+      'hKmMIQAAAABJRU5ErkJggg==',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FotoVorschauDialog(
+          foto: const KomponentenFoto(
+            id: 1,
+            komponenteId: 'k-1',
+            pfad: '/nicht/vorhanden.png',
+            beschreibung: 'Defekt Antrieb',
+            mimeTyp: 'image/png',
+          ),
+          bild: MemoryImage(bildBytes),
+          bearbeitbar: false,
+          onBeschreibungAendern: (beschreibung) async => null,
+          onLoeschen: () async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Foto löschen'), findsNothing);
+    expect(find.byTooltip('Beschreibung bearbeiten'), findsNothing);
+    expect(find.byTooltip('Schließen'), findsOneWidget);
+  });
+}
