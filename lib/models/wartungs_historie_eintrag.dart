@@ -5,6 +5,7 @@ class WartungsHistorieEintrag {
     required this.bereichId,
     required this.anlageId,
     this.elementId,
+    this.wartungId,
     this.komponenteId,
     required this.alterStatus,
     required this.neuerStatus,
@@ -27,6 +28,7 @@ class WartungsHistorieEintrag {
   final String bereichId;
   final String anlageId;
   final String? elementId;
+  final String? wartungId;
   final String? komponenteId;
   final String alterStatus;
   final String neuerStatus;

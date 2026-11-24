@@ -9,9 +9,16 @@ typedef KomponentenStatusWechsel = ({
 });
 
 class KomponenteStatusDialog extends StatefulWidget {
-  const KomponenteStatusDialog({super.key, required this.komponente});
+  const KomponenteStatusDialog({
+    super.key,
+    required this.komponente,
+    this.erlaubeBestaetigung = false,
+  });
 
   final AnlagenKomponente komponente;
+
+  /// Im Wartungskontext darf derselbe Status als Prüfung bestätigt werden.
+  final bool erlaubeBestaetigung;
 
   @override
   State<KomponenteStatusDialog> createState() => _KomponenteStatusDialogState();
@@ -36,7 +43,7 @@ class _KomponenteStatusDialogState extends State<KomponenteStatusDialog> {
   }
 
   void _speichern() {
-    if (_status == widget.komponente.status) {
+    if (_status == widget.komponente.status && !widget.erlaubeBestaetigung) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Der Status ist unverändert.')),
       );
@@ -50,7 +57,9 @@ class _KomponenteStatusDialogState extends State<KomponenteStatusDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Status ändern'),
+      title: Text(
+        widget.erlaubeBestaetigung ? 'Status erfassen' : 'Status ändern',
+      ),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(

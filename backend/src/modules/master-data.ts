@@ -82,6 +82,27 @@ const anlagenSchema = z.object({
   fotoPfad: z.string().nullable().optional(),
 });
 
+const isoDatum = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum muss im Format YYYY-MM-DD vorliegen');
+
+const wartungenBasis = z.object({
+  kundenId: z.string().uuid(),
+  bereichId: z.string().uuid(),
+  technikerId: z.string().uuid(),
+  titel: text.default(''),
+  beschreibung: text.default(''),
+  startDatum: isoDatum,
+  endDatum: isoDatum,
+});
+
+const wartungenSchema = wartungenBasis.refine(
+  (wert) => wert.endDatum >= wert.startDatum,
+  { message: 'Enddatum darf nicht vor dem Startdatum liegen' },
+);
+
+const wartungenTeilSchema = wartungenBasis.partial();
+
 const komponentenSchema = z.object({
   anlagenId: z.string().uuid(),
   name: pflichtText,
@@ -166,6 +187,13 @@ export const ressourcen: RessourceKonfiguration[] = [
     sortierung: 'name',
     schreibRollen: ['admin'],
     kaskade: async (tx, kundenId) => {
+      await tx.query(
+        `UPDATE app.wartungen
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL AND kunden_id = $1`,
+        [kundenId],
+      );
       await tx.query(
         `UPDATE app.plan_elemente
             SET geloescht_am = now(), revision = revision + 1,
@@ -349,6 +377,28 @@ export const ressourcen: RessourceKonfiguration[] = [
     schemaTeil: planSymboleSchema.partial(),
     sortierung: 'name',
     schreibRollen: ['admin'],
+  },
+  {
+    pfad: 'wartungen',
+    entity: 'wartung',
+    tabelle: 'app.wartungen',
+    felder: [
+      { api: 'kundenId', db: 'kunden_id' },
+      { api: 'bereichId', db: 'bereich_id' },
+      { api: 'technikerId', db: 'techniker_id' },
+      { api: 'titel', db: 'titel' },
+      { api: 'beschreibung', db: 'beschreibung' },
+      { api: 'startDatum', db: 'start_datum' },
+      { api: 'endDatum', db: 'end_datum' },
+      { api: 'status', db: 'status' },
+      { api: 'abgeschlossenAm', db: 'abgeschlossen_am' },
+    ],
+    schema: wartungenSchema,
+    schemaTeil: wartungenTeilSchema,
+    sortierung: 'start_datum',
+    schreibRollen: ['admin'],
+    mitErsteller: true,
+    filter: filterNach('technikerId', 'techniker_id'),
   },
 ];
 

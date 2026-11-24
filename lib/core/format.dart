@@ -11,6 +11,14 @@ String formatiereZeitpunkt(DateTime? zeitpunkt) {
       '${zwei(lokal.hour)}:${zwei(lokal.minute)}';
 }
 
+String formatiereDatum(DateTime? datum) {
+  if (datum == null) return '';
+
+  String zwei(int wert) => wert.toString().padLeft(2, '0');
+
+  return '${zwei(datum.day)}.${zwei(datum.month)}.${datum.year}';
+}
+
 String komponentenStatusLabel(String apiWert) {
   return switch (apiWert) {
     'inOrdnung' => KomponentenStatus.inOrdnung.label,

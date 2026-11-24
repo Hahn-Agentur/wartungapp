@@ -89,6 +89,7 @@ export function erzeugeSyncRouter(
         anlagenplan: 'anlagenplaene',
         plan_element: 'planElemente',
         plan_symbol: 'planSymbole',
+        wartung: 'wartungen',
       };
 
       for (const ressource of ressourcen) {

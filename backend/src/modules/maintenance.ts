@@ -34,6 +34,7 @@ const statusWechselSchema = z.object({
   bemerkung: z.string().max(2000).default(''),
   ereignetAm: z.coerce.date().optional(),
   elementId: z.string().uuid().nullable().optional(),
+  wartungId: z.string().uuid().nullable().optional(),
 });
 
 export interface StatusWechselEingabe {
@@ -42,6 +43,7 @@ export interface StatusWechselEingabe {
   bemerkung: string;
   ereignetAm: Date;
   elementId?: string | null;
+  wartungId?: string | null;
   clientEreignisId?: string;
 }
 
@@ -66,6 +68,7 @@ interface HistorienZeile {
   anlage_id: string;
   element_id: string | null;
   komponente_id: string;
+  wartung_id: string | null;
   alter_status: string;
   neuer_status: string;
   techniker_id: string;
@@ -91,6 +94,7 @@ export function historieZuApi(
     anlageId: zeile.anlage_id,
     elementId: zeile.element_id,
     komponenteId: zeile.komponente_id,
+    wartungId: zeile.wartung_id,
     alterStatus: zeile.alter_status,
     neuerStatus: zeile.neuer_status,
     technikerId: zeile.techniker_id,
@@ -211,7 +215,48 @@ export async function statusWechselInTransaktion(
 
   const kontext = await ladeKontext(tx, eingabe.komponenteId);
 
-  if (kontext.status === eingabe.neuerStatus) {
+  const wartungId = eingabe.wartungId ?? null;
+
+  if (wartungId) {
+    const wartung = await tx.query<{
+      techniker_id: string;
+      bereich_id: string;
+    }>(
+      `SELECT techniker_id, bereich_id
+         FROM app.wartungen
+        WHERE id = $1 AND geloescht_am IS NULL`,
+      [wartungId],
+    );
+
+    const wartungsZeile = wartung.rows[0];
+
+    if (!wartungsZeile) {
+      throw new HttpError(404, 'Wartung nicht gefunden');
+    }
+
+    if (benutzer.rolle !== 'admin' && wartungsZeile.techniker_id !== benutzer.id) {
+      throw new HttpError(403, 'Wartung ist einem anderen Techniker zugewiesen');
+    }
+
+    if (wartungsZeile.bereich_id !== kontext.bereich_id) {
+      throw new HttpError(
+        400,
+        'Komponente gehört nicht zum Bereich der Wartung',
+      );
+    }
+
+    // Erste Prüfung startet die Wartung.
+    await tx.query(
+      `UPDATE app.wartungen
+          SET status = 'inArbeit', revision = revision + 1,
+              aktualisiert_am = now()
+        WHERE id = $1 AND status = 'geplant'`,
+      [wartungId],
+    );
+  }
+
+  // Im Wartungskontext ist auch eine Bestätigung ohne Statusänderung erlaubt.
+  if (kontext.status === eingabe.neuerStatus && !wartungId) {
     throw new HttpError(400, 'Die Komponente hat diesen Status bereits');
   }
 
@@ -244,9 +289,9 @@ export async function statusWechselInTransaktion(
        (kunden_id, bereich_id, anlage_id, element_id, komponente_id,
         alter_status, neuer_status, techniker_id, bemerkung, ereignet_am,
         client_ereignis_id, kunde_name, bereich_name, anlage_name,
-        element_bezeichnung, komponente_name, komponente_nummer)
+        element_bezeichnung, komponente_name, komponente_nummer, wartung_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-             $12, $13, $14, $15, $16, $17)
+             $12, $13, $14, $15, $16, $17, $18)
      ON CONFLICT (client_ereignis_id) DO NOTHING
      RETURNING *`,
     [
@@ -267,6 +312,7 @@ export async function statusWechselInTransaktion(
       bezeichnung,
       kontext.komponente_name,
       kontext.komponente_nummer,
+      wartungId,
     ],
   );
   const historie = historieErgebnis.rows[0]!;
@@ -360,6 +406,7 @@ export function erzeugeMaintenanceRouter(
           bemerkung: eingabe.bemerkung,
           ereignetAm: eingabe.ereignetAm ?? new Date(),
           elementId: eingabe.elementId,
+          wartungId: eingabe.wartungId,
         }),
       );
 
@@ -377,6 +424,7 @@ export function erzeugeMaintenanceRouter(
         ['komponenteId', 'komponente_id'],
         ['anlageId', 'anlage_id'],
         ['kundenId', 'kunden_id'],
+        ['wartungId', 'wartung_id'],
       ];
 
       for (const [queryFeld, dbSpalte] of filter) {

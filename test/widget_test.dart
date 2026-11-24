@@ -44,6 +44,16 @@ class _FakeTechnikerAuthNotifier extends AuthNotifier {
   );
 }
 
+class _FakeFremdTechnikerAuthNotifier extends AuthNotifier {
+  @override
+  Future<Benutzer?> build() async => const Benutzer(
+    id: 'techniker-9',
+    name: 'Fremder Techniker',
+    email: 'fremd@test.local',
+    rolle: BenutzerRolle.techniker,
+  );
+}
+
 class _FehlschlagenderApiClient extends FakeApiClient {
   @override
   Future<LoginErgebnis> anmelden(String email, String passwort) async {
@@ -625,6 +635,132 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Muster Industrie GmbH'), findsNothing);
+  });
+
+  testWidgets('Admin plant und prüft eine Wartung', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Wartungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wartungsplaner'), findsOneWidget);
+    expect(find.text('Jahreswartung'), findsOneWidget);
+
+    await tester.tap(find.text('Jahreswartung'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Fortschritt: 0 von 1'), findsOneWidget);
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Hydraulikpumpe'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Prüfen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Status erfassen'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Fortschritt: 1 von 1'), findsOneWidget);
+  });
+
+  testWidgets('Techniker sieht zugewiesene Wartung ohne Admin-Aktionen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeTechnikerAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Wartungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jahreswartung'), findsOneWidget);
+    expect(find.text('Wartung hinzufügen'), findsNothing);
+  });
+
+  testWidgets('Fremder Techniker sieht keine Wartung', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeFremdTechnikerAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Wartungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Dir sind aktuell keine Wartungen zugewiesen.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {

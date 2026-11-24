@@ -10,6 +10,7 @@ import 'benutzer_screen.dart';
 import 'dashboard_screen.dart';
 import 'kunden_screen.dart';
 import 'vorlagen_screen.dart';
+import 'wartungen_screen.dart';
 
 class Hauptseite extends ConsumerStatefulWidget {
   const Hauptseite({super.key});
@@ -29,11 +30,7 @@ class _HauptseiteState extends ConsumerState<Hauptseite> {
       symbol: Icons.precision_manufacturing,
       seite: AnlagenScreen(),
     ),
-    _Tab(
-      titel: 'Wartungen',
-      symbol: Icons.build,
-      seite: _Platzhalter(titel: 'Wartungen'),
-    ),
+    _Tab(titel: 'Wartungen', symbol: Icons.build, seite: WartungenScreen()),
     _Tab(titel: 'Berichte', symbol: Icons.assessment, seite: BerichteScreen()),
     _Tab(
       titel: 'Vorlagen',

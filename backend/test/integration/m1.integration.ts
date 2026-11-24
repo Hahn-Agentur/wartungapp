@@ -664,3 +664,164 @@ describe('Kunden löschen (Kaskade)', () => {
     expect(antwort.status).toBe(403);
   });
 });
+
+describe('Wartungsplaner', () => {
+  it('erstellt eine Wartung, prüft Komponenten und schließt ab', async () => {
+    const technikerZeile = await db.query<{ id: string }>(
+      `SELECT id FROM app.benutzer WHERE lower(email) = 'techniker@it.local'`,
+    );
+    const technikerId = technikerZeile.rows[0]!.id;
+
+    const kunde = await request(app)
+      .post('/api/kunden')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Wartung GmbH', nummer: 'IT-WARTUNG' });
+    expect(kunde.status).toBe(201);
+    const wartungKundenId = kunde.body.id as string;
+
+    const bereich = await request(app)
+      .post('/api/bereiche')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ kundenId: wartungKundenId, name: 'Wartungshalle' });
+    const wartungBereichId = bereich.body.id as string;
+
+    const anlage = await request(app)
+      .post('/api/anlagen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        bereicheId: wartungBereichId,
+        name: 'Wartungspresse',
+        nummer: 'A-W',
+      });
+    const wartungAnlagenId = anlage.body.id as string;
+
+    const komponente = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        anlagenId: wartungAnlagenId,
+        name: 'Wartungspumpe',
+        nummer: 'K-W',
+      });
+    const wartungKomponenteId = komponente.body.id as string;
+
+    const erstellt = await request(app)
+      .post('/api/wartungen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        kundenId: wartungKundenId,
+        bereichId: wartungBereichId,
+        technikerId,
+        titel: 'Jahreswartung',
+        startDatum: '2026-01-01',
+        endDatum: '2026-01-31',
+      });
+
+    expect(erstellt.status).toBe(201);
+    expect(erstellt.body.status).toBe('geplant');
+    expect(erstellt.body.startDatum).toBe('2026-01-01');
+    const wartungId = erstellt.body.id as string;
+
+    const verboten = await request(app)
+      .post('/api/wartungen')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({
+        kundenId: wartungKundenId,
+        bereichId: wartungBereichId,
+        technikerId,
+        startDatum: '2026-01-01',
+        endDatum: '2026-01-31',
+      });
+    expect(verboten.status).toBe(403);
+
+    const zuFrueh = await request(app)
+      .post(`/api/wartungen/${wartungId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ status: 'abgeschlossen' });
+    expect(zuFrueh.status).toBe(400);
+
+    const pruefung = await request(app)
+      .post(`/api/komponenten/${wartungKomponenteId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ neuerStatus: 'inOrdnung', bemerkung: 'geprüft', wartungId });
+    expect(pruefung.status).toBe(201);
+    expect(pruefung.body.historie.wartungId).toBe(wartungId);
+
+    const ohneKontext = await request(app)
+      .post(`/api/komponenten/${wartungKomponenteId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ neuerStatus: 'inOrdnung', bemerkung: '' });
+    expect(ohneKontext.status).toBe(400);
+
+    const snapshot = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+    expect(
+      (snapshot.body.wartungen as Array<{ id: string }>).some(
+        (eintrag) => eintrag.id === wartungId,
+      ),
+    ).toBe(true);
+
+    const abschluss = await request(app)
+      .post(`/api/wartungen/${wartungId}/status`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ status: 'abgeschlossen' });
+    expect(abschluss.status).toBe(200);
+    expect(abschluss.body.status).toBe('abgeschlossen');
+  });
+
+  it('weist einen nicht zugewiesenen Techniker ab', async () => {
+    const zweiter = await request(app)
+      .post('/api/benutzer')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Zweiter Techniker',
+        email: 'techniker2@it.local',
+        passwort: 'geheim1234',
+        rolle: 'techniker',
+      });
+    expect(zweiter.status).toBe(201);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'techniker2@it.local', passwort: 'geheim1234' });
+    expect(login.status).toBe(200);
+    const zweiterToken = login.body.accessToken as string;
+
+    const technikerZeile = await db.query<{ id: string }>(
+      `SELECT id FROM app.benutzer WHERE lower(email) = 'techniker@it.local'`,
+    );
+    const technikerId = technikerZeile.rows[0]!.id;
+
+    const kunde = await request(app)
+      .post('/api/kunden')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Wartung2 GmbH', nummer: 'IT-WARTUNG2' });
+    const kundenId2 = kunde.body.id as string;
+
+    const bereich = await request(app)
+      .post('/api/bereiche')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ kundenId: kundenId2, name: 'Halle2' });
+    const bereichId2 = bereich.body.id as string;
+
+    const wartung = await request(app)
+      .post('/api/wartungen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        kundenId: kundenId2,
+        bereichId: bereichId2,
+        technikerId,
+        startDatum: '2026-02-01',
+        endDatum: '2026-02-28',
+      });
+    const wartungId = wartung.body.id as string;
+
+    const antwort = await request(app)
+      .post(`/api/wartungen/${wartungId}/status`)
+      .set('authorization', `Bearer ${zweiterToken}`)
+      .send({ status: 'inArbeit' });
+
+    expect(antwort.status).toBe(403);
+  });
+});

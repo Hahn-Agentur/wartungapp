@@ -205,9 +205,14 @@ Map<String, dynamic> komponentePatchZuApi(AnlagenKomponente komponente) {
 
 Map<String, dynamic> statusWechselZuApi(
   KomponentenStatus neuerStatus,
-  String bemerkung,
-) {
-  return {'neuerStatus': statusZuApi(neuerStatus), 'bemerkung': bemerkung};
+  String bemerkung, {
+  String? wartungId,
+}) {
+  return {
+    'neuerStatus': statusZuApi(neuerStatus),
+    'bemerkung': bemerkung,
+    'wartungId': ?wartungId,
+  };
 }
 
 List<Map<String, dynamic>> _maps(Object? wert) {

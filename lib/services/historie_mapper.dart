@@ -7,6 +7,7 @@ WartungsHistorieEintrag historieAusApi(Map<String, dynamic> json) {
     bereichId: _textOder(json['bereichId'], ''),
     anlageId: _textOder(json['anlageId'], ''),
     elementId: _text(json['elementId']),
+    wartungId: _text(json['wartungId']),
     komponenteId: _text(json['komponenteId']),
     alterStatus: _textOder(json['alterStatus'], ''),
     neuerStatus: _textOder(json['neuerStatus'], ''),

@@ -535,7 +535,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   // KOMPONENTEN
   // ----------------------------------------------------------
 
-  Future<void> komponenteHinzufuegen(
+  Future<AnlagenKomponente> komponenteHinzufuegen(
     String anlagenId,
     AnlagenKomponente komponente,
   ) async {
@@ -555,6 +555,8 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
         komponenten: [...eintrag.anlage.komponenten, neueKomponente],
       ),
     );
+
+    return neueKomponente;
   }
 
   Future<void> komponenteBearbeiten(
@@ -588,13 +590,14 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   Future<void> komponenteStatusAendern(
     String komponentenId,
     KomponentenStatus neuerStatus,
-    String bemerkung,
-  ) async {
+    String bemerkung, {
+    String? wartungId,
+  }) async {
     final eintrag = _komponenteMitId(komponentenId);
 
     final antwort = await _api.postJson(
       '/api/komponenten/$komponentenId/status',
-      statusWechselZuApi(neuerStatus, bemerkung),
+      statusWechselZuApi(neuerStatus, bemerkung, wartungId: wartungId),
     );
     final komponenteJson = antwort['komponente'];
 

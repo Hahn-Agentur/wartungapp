@@ -121,6 +121,21 @@ class FakeApiClient extends ApiClient {
       'aktiv': true,
     },
   ];
+  final List<Map<String, dynamic>> _wartungen = [
+    {
+      'id': 'wartung-1',
+      'kundenId': 'kunde-1',
+      'bereichId': 'bereich-1',
+      'technikerId': 'techniker-1',
+      'titel': 'Jahreswartung',
+      'beschreibung': '',
+      'startDatum': '2026-01-01',
+      'endDatum': '2026-01-31',
+      'status': 'geplant',
+      'revision': 1,
+    },
+  ];
+  final List<Map<String, dynamic>> _historie = [];
   int _zaehler = 0;
 
   @override
@@ -140,6 +155,23 @@ class FakeApiClient extends ApiClient {
       return [
         for (final eintrag in _benutzer) Map<String, dynamic>.of(eintrag),
       ];
+    }
+
+    if (uri.path == '/api/wartungen') {
+      return [
+        for (final eintrag in _wartungen) Map<String, dynamic>.of(eintrag),
+      ];
+    }
+
+    if (uri.path == '/api/wartungshistorie') {
+      final wartungId = uri.queryParameters['wartungId'];
+      if (wartungId != null) {
+        return [
+          for (final eintrag in _historie)
+            if (eintrag['wartungId'] == wartungId)
+              Map<String, dynamic>.of(eintrag),
+        ];
+      }
     }
 
     if (uri.path == '/api/anlagenplaene') {
@@ -288,6 +320,30 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad == '/api/wartungen') {
+      _zaehler++;
+      final eintrag = {
+        'id': 'wartung-$_zaehler',
+        'revision': 1,
+        'status': 'geplant',
+        ...koerper,
+      };
+      _wartungen.add(eintrag);
+      return eintrag;
+    }
+
+    if (pfad.startsWith('/api/wartungen/') && pfad.endsWith('/status')) {
+      final id = pfad.split('/')[3];
+      final index = _wartungen.indexWhere((eintrag) => eintrag['id'] == id);
+      final eintrag = Map<String, dynamic>.of(
+        index >= 0 ? _wartungen[index] : {'id': id},
+      );
+      eintrag['status'] = koerper['status'];
+
+      if (index >= 0) _wartungen[index] = eintrag;
+      return eintrag;
+    }
+
     if (pfad == '/api/benutzer') {
       _zaehler++;
       final eintrag = {
@@ -307,6 +363,15 @@ class FakeApiClient extends ApiClient {
       final alt = _finde(komponentenId) ?? {};
       final revision = alt['revision'];
 
+      final wartungId = koerper['wartungId'];
+      final historieEintrag = <String, dynamic>{
+        'id': 'historie-${_historie.length + 1}',
+        'komponenteId': komponentenId,
+        'neuerStatus': koerper['neuerStatus'],
+        'wartungId': ?wartungId,
+      };
+      _historie.add(historieEintrag);
+
       return {
         'komponente': {
           ...alt,
@@ -315,7 +380,7 @@ class FakeApiClient extends ApiClient {
           'erstelltVon': alt['erstelltVon'] ?? testBenutzer.id,
           'revision': revision is int ? revision + 1 : 2,
         },
-        'historie': {'id': 'historie-1'},
+        'historie': historieEintrag,
       };
     }
 
@@ -378,6 +443,34 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad.startsWith('/api/wartungen/')) {
+      final id = pfad.split('/').last;
+      final index = _wartungen.indexWhere((eintrag) => eintrag['id'] == id);
+
+      if (index < 0) throw const ApiException(404, 'Wartung nicht gefunden');
+
+      final eintrag = Map<String, dynamic>.of(_wartungen[index]);
+
+      for (final schluessel in [
+        'kundenId',
+        'bereichId',
+        'technikerId',
+        'titel',
+        'beschreibung',
+        'startDatum',
+        'endDatum',
+      ]) {
+        if (koerper.containsKey(schluessel)) {
+          eintrag[schluessel] = koerper[schluessel];
+        }
+      }
+
+      final revision = eintrag['revision'];
+      eintrag['revision'] = revision is int ? revision + 1 : 2;
+      _wartungen[index] = eintrag;
+      return eintrag;
+    }
+
     if (pfad.startsWith('/api/benutzer/')) {
       final id = pfad.split('/').last;
       final index = _benutzer.indexWhere((eintrag) => eintrag['id'] == id);
@@ -414,7 +507,12 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<void> delete(String pfad, {Map<String, dynamic>? koerper}) async {}
+  Future<void> delete(String pfad, {Map<String, dynamic>? koerper}) async {
+    if (pfad.startsWith('/api/wartungen/')) {
+      final id = pfad.split('/').last;
+      _wartungen.removeWhere((eintrag) => eintrag['id'] == id);
+    }
+  }
 
   @override
   Future<LoginErgebnis> anmelden(String email, String passwort) async {
