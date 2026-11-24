@@ -31,7 +31,10 @@ class Kennzahl extends StatelessWidget {
               Icon(icon, color: farbe, size: 32),
               const Spacer(),
               if (onTap != null)
-                const Icon(Icons.chevron_right, color: Colors.grey),
+                Icon(
+                  Icons.chevron_right,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
             ],
           ),
           Text(
@@ -44,8 +47,6 @@ class Kennzahl extends StatelessWidget {
     );
 
     return Card(
-      elevation: 1,
-      clipBehavior: Clip.antiAlias,
       child: onTap == null ? inhalt : InkWell(onTap: onTap, child: inhalt),
     );
   }

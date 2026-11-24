@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
+import '../models/komponenten_status.dart';
 import '../models/statistik.dart';
 import '../models/wartung.dart';
 import '../providers/kunden_provider.dart';
@@ -17,6 +19,7 @@ class DashboardScreen extends ConsumerWidget {
     final kundenAsync = ref.watch(kundenProvider);
     final wartungenAsync = ref.watch(wartungenProvider);
     final statistikAsync = ref.watch(statistikProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     final kundenAnzahl = kundenAsync.value?.length;
     final geplanteWartungen = wartungenAsync.value
@@ -48,7 +51,7 @@ class DashboardScreen extends ConsumerWidget {
                   titel: 'Kunden',
                   wert: kundenAnzahl?.toString() ?? '…',
                   icon: Icons.business,
-                  farbe: Colors.blue,
+                  farbe: scheme.primary,
                   onTap: () => ref
                       .read(hauptTabProvider.notifier)
                       .setze(HauptTab.kunden),
@@ -61,7 +64,7 @@ class DashboardScreen extends ConsumerWidget {
                   titel: 'Geplante Wartungen',
                   wert: geplanteWartungen?.toString() ?? '…',
                   icon: Icons.event_available,
-                  farbe: Colors.indigo,
+                  farbe: scheme.tertiary,
                   onTap: () => ref
                       .read(hauptTabProvider.notifier)
                       .setze(HauptTab.wartungen),
@@ -90,6 +93,7 @@ class _Infotafel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statistik = statistikAsync.value;
+    final scheme = Theme.of(context).colorScheme;
 
     return Card(
       child: Padding(
@@ -114,28 +118,28 @@ class _Infotafel extends StatelessWidget {
               children: [
                 _InfoEintrag(
                   icon: Icons.precision_manufacturing,
-                  farbe: Colors.indigo,
+                  farbe: scheme.primary,
                   wert: _wert(statistik?.anlagenGesamt),
                   label: 'Anlagenbestand',
                   hinweis: 'Stück insgesamt',
                 ),
                 _InfoEintrag(
                   icon: Icons.warning_amber_rounded,
-                  farbe: Colors.red,
+                  farbe: scheme.error,
                   wert: _wert(statistik?.anlagenMitStoerungen),
                   label: 'Anlagen mit Störungen',
                   hinweis: 'warten auf Service',
                 ),
                 _InfoEintrag(
                   icon: Icons.engineering,
-                  farbe: Colors.blue,
+                  farbe: scheme.tertiary,
                   wert: _wert(statistik?.technikerGesamt),
                   label: 'Techniker',
                   hinweis: 'registriert',
                 ),
                 _InfoEintrag(
                   icon: Icons.checklist,
-                  farbe: Colors.green,
+                  farbe: statusFarbe(KomponentenStatus.inOrdnung),
                   wert: _wert(statistik?.komponentenGesamt),
                   label: 'Komponenten',
                   hinweis: 'insgesamt',

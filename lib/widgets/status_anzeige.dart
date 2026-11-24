@@ -1,29 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/status_farben.dart';
 import '../models/komponenten_status.dart';
 
-Color statusFarbe(KomponentenStatus status) {
-  return switch (status) {
-    KomponentenStatus.inOrdnung => Colors.green,
-    KomponentenStatus.inBeobachtung => Colors.orange,
-    KomponentenStatus.nichtInOrdnung => Colors.red,
-  };
-}
+export '../core/status_farben.dart' show statusFarbe;
 
 class KeineKomponentenAnzeige extends StatelessWidget {
   const KeineKomponentenAnzeige({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final farbe = Theme.of(context).colorScheme.onSurfaceVariant;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.12),
+        color: farbe.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Text(
+      child: Text(
         'Keine Komponenten',
-        style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+        style: TextStyle(color: farbe, fontWeight: FontWeight.bold),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/orientation.dart';
+import 'core/theme.dart';
 import 'providers/auth_provider.dart';
 import 'screens/hauptseite.dart';
 import 'screens/login_screen.dart';
@@ -27,11 +28,9 @@ class WartungsApp extends StatelessWidget {
       locale: const Locale('de'),
       supportedLocales: const [Locale('de')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        scaffoldBackgroundColor: const Color(0xFFF3F5F8),
-      ),
+      theme: AppTheme.hell,
+      darkTheme: AppTheme.dunkel,
+      themeMode: ThemeMode.system,
       home: const AuthGate(),
     );
   }

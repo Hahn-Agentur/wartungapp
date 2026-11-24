@@ -124,6 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final aktiveServerUrl = ref.watch(serverUrlProvider).value ?? apiBasisUrl;
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: Row(
@@ -131,41 +132,58 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Expanded(
             flex: 5,
             child: Container(
-              color: const Color(0xFF123B63),
               padding: const EdgeInsets.all(56),
-              child: const Column(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.primary,
+                    scheme.primary.withValues(alpha: 0.82),
+                  ],
+                ),
+              ),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.precision_manufacturing,
                     size: 72,
-                    color: Colors.white,
+                    color: scheme.onPrimary,
                   ),
-                  SizedBox(height: 28),
+                  const SizedBox(height: 28),
                   Text(
                     'WARTUNGSMANAGEMENT',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: scheme.onPrimary,
                       fontSize: 34,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
                     ),
                   ),
-                  SizedBox(height: 18),
+                  const SizedBox(height: 18),
                   Text(
                     'Anlagen, Komponenten und Wartungshistorie '
                     'zentral auf dem Tablet.',
-                    style: TextStyle(color: Colors.white70, fontSize: 18),
+                    style: TextStyle(
+                      color: scheme.onPrimary.withValues(alpha: 0.85),
+                      fontSize: 18,
+                    ),
                   ),
-                  SizedBox(height: 36),
+                  const SizedBox(height: 36),
                   Row(
                     children: [
-                      Icon(Icons.offline_bolt, color: Colors.white70),
-                      SizedBox(width: 10),
+                      Icon(
+                        Icons.offline_bolt,
+                        color: scheme.onPrimary.withValues(alpha: 0.85),
+                      ),
+                      const SizedBox(width: 10),
                       Text(
                         'Offline-fähig geplant',
-                        style: TextStyle(color: Colors.white70),
+                        style: TextStyle(
+                          color: scheme.onPrimary.withValues(alpha: 0.85),
+                        ),
                       ),
                     ],
                   ),
@@ -193,9 +211,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Melde dich mit deinem Wartungszugang an.',
-                          style: TextStyle(color: Colors.grey),
+                          style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 32),
                         TextFormField(
@@ -206,7 +224,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           decoration: const InputDecoration(
                             labelText: 'E-Mail',
                             prefixIcon: Icon(Icons.mail_outline),
-                            border: OutlineInputBorder(),
                           ),
                           validator: (wert) {
                             final text = wert?.trim() ?? '';
@@ -225,7 +242,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           decoration: InputDecoration(
                             labelText: 'Passwort',
                             prefixIcon: const Icon(Icons.lock_outline),
-                            border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
                               tooltip: _passwortSichtbar
                                   ? 'Passwort verbergen'
@@ -246,7 +262,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 28),
                         SizedBox(
-                          height: 54,
+                          height: 52,
                           child: FilledButton.icon(
                             onPressed: _laedt ? null : _anmelden,
                             icon: _laedt
@@ -269,8 +285,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Text(
                           'API: $aktiveServerUrl',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.grey,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),

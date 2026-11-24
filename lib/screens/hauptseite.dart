@@ -91,7 +91,6 @@ class Hauptseite extends ConsumerWidget {
                 ref.read(hauptTabProvider.notifier).setze(tabs[neuerIndex].id),
             labelType: NavigationRailLabelType.all,
             minWidth: 90,
-            backgroundColor: Colors.white,
             destinations: [
               for (final tab in tabs)
                 NavigationRailDestination(
@@ -202,7 +201,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
     return Container(
       height: 75,
       padding: const EdgeInsets.symmetric(horizontal: 28),
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Row(
         children: [
           const Text(
@@ -234,7 +233,10 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
               ),
               Text(
                 benutzer?.rolle.label ?? '',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
