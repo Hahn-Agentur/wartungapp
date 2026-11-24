@@ -18,6 +18,8 @@ import 'package:wartungs_app/providers/anlagen_foto_provider.dart';
 import 'package:wartungs_app/providers/auth_provider.dart';
 import 'package:wartungs_app/providers/komponenten_foto_provider.dart';
 import 'package:wartungs_app/providers/server_provider.dart';
+import 'package:wartungs_app/screens/anlagen_screen.dart';
+import 'package:wartungs_app/screens/berichte_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
 import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
@@ -791,9 +793,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Neue Anlage anlegen'), findsOneWidget);
-    expect(find.byType(DropdownButton<String>), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButton<String>));
+    final anlagentypDropdown = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(DropdownButton<String>),
+    );
+
+    expect(anlagentypDropdown, findsOneWidget);
+
+    await tester.tap(anlagentypDropdown);
     await tester.pumpAndSettle();
 
     expect(find.text('Rollenbahn'), findsOneWidget);
@@ -803,6 +811,56 @@ void main() {
 
     await tester.tap(find.widgetWithText(TextButton, 'Abbrechen'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Anlagensuche findet Anlage und Komponenten', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Anlagen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagensuche'), findsOneWidget);
+
+    final suchfeld = find.descendant(
+      of: find.byType(AnlagenScreen),
+      matching: find.byType(TextField),
+    );
+
+    await tester.enterText(suchfeld, 'A-100');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hydraulikpresse'), findsOneWidget);
+    expect(find.text('Gabelstapler'), findsNothing);
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Hydraulikpumpe'), findsOneWidget);
+    expect(find.text('Anlage öffnen'), findsOneWidget);
   });
 
   testWidgets('Techniker darf Komponenten bearbeiten und Status ändern', (
@@ -959,12 +1017,17 @@ void main() {
 
     expect(find.text('Bericht erzeugen'), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(0));
+    final berichtDropdowns = find.descendant(
+      of: find.byType(BerichteScreen),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+
+    await tester.tap(berichtDropdowns.at(0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Muster Industrie GmbH').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.tap(berichtDropdowns.at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Produktion').last);
     await tester.pumpAndSettle();

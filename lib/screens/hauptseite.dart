@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../services/api_client.dart';
+import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
 import 'benutzer_screen.dart';
 import 'dashboard_screen.dart';
@@ -26,7 +27,7 @@ class _HauptseiteState extends ConsumerState<Hauptseite> {
     _Tab(
       titel: 'Anlagen',
       symbol: Icons.precision_manufacturing,
-      seite: _Platzhalter(titel: 'Anlagen'),
+      seite: AnlagenScreen(),
     ),
     _Tab(
       titel: 'Wartungen',
