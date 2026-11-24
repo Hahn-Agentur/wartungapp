@@ -219,8 +219,9 @@ class KundenDetailsScreen extends ConsumerWidget {
     final kundenAsync = ref.watch(kundenProvider);
 
     return kundenAsync.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(
+        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+      ),
       error: (fehler, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Text('Fehler: $fehler')),
@@ -230,7 +231,7 @@ class KundenDetailsScreen extends ConsumerWidget {
 
         if (kunde == null) {
           return const Scaffold(
-            body: Center(child: Text('Kunde nicht gefunden.')),
+            body: SafeArea(child: Center(child: Text('Kunde nicht gefunden.'))),
           );
         }
 

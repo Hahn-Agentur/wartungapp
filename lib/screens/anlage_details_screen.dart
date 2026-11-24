@@ -416,8 +416,9 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
     final benutzerId = benutzer?.id;
 
     return kundenAsync.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(
+        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+      ),
       error: (fehler, _) => Scaffold(
         appBar: AppBar(),
         body: Center(child: Text('Fehler: $fehler')),
@@ -427,7 +428,9 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
 
         if (eintrag == null) {
           return const Scaffold(
-            body: Center(child: Text('Anlage nicht gefunden.')),
+            body: SafeArea(
+              child: Center(child: Text('Anlage nicht gefunden.')),
+            ),
           );
         }
 

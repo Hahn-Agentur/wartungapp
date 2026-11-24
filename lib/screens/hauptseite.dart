@@ -85,42 +85,45 @@ class Hauptseite extends ConsumerWidget {
     final sicherIndex = index >= 0 ? index : 0;
 
     return Scaffold(
-      body: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: sicherIndex,
-            onDestinationSelected: (neuerIndex) =>
-                ref.read(hauptTabProvider.notifier).setze(tabs[neuerIndex].id),
-            labelType: NavigationRailLabelType.all,
-            minWidth: 90,
-            destinations: [
-              for (final tab in tabs)
-                NavigationRailDestination(
-                  icon: Icon(tab.symbol),
-                  label: Text(tab.titel),
-                ),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: Column(
-              children: [
-                const _Kopfzeile(),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    // IndexedStack erhält den State aller Seiten beim
-                    // Tab-Wechsel (z. B. neu angelegte Kunden).
-                    child: IndexedStack(
-                      index: sicherIndex,
-                      children: [for (final tab in tabs) tab.seite],
-                    ),
+      body: SafeArea(
+        child: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: sicherIndex,
+              onDestinationSelected: (neuerIndex) => ref
+                  .read(hauptTabProvider.notifier)
+                  .setze(tabs[neuerIndex].id),
+              labelType: NavigationRailLabelType.all,
+              minWidth: 90,
+              destinations: [
+                for (final tab in tabs)
+                  NavigationRailDestination(
+                    icon: Icon(tab.symbol),
+                    label: Text(tab.titel),
                   ),
-                ),
               ],
             ),
-          ),
-        ],
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: Column(
+                children: [
+                  const _Kopfzeile(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      // IndexedStack erhält den State aller Seiten beim
+                      // Tab-Wechsel (z. B. neu angelegte Kunden).
+                      child: IndexedStack(
+                        index: sicherIndex,
+                        children: [for (final tab in tabs) tab.seite],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

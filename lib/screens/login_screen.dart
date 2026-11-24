@@ -194,131 +194,136 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           Expanded(
             flex: 4,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(40),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Anmelden',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Melde dich mit deinem Wartungszugang an.',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 32),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.username],
-                          decoration: const InputDecoration(
-                            labelText: 'E-Mail',
-                            prefixIcon: Icon(Icons.mail_outline),
-                          ),
-                          validator: (wert) {
-                            final text = wert?.trim() ?? '';
-                            if (text.isEmpty || !text.contains('@')) {
-                              return 'Bitte eine gültige E-Mail eingeben.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 18),
-                        TextFormField(
-                          controller: _passwortController,
-                          obscureText: !_passwortSichtbar,
-                          autofillHints: const [AutofillHints.password],
-                          onFieldSubmitted: (_) => _anmelden(),
-                          decoration: InputDecoration(
-                            labelText: 'Passwort',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              tooltip: _passwortSichtbar
-                                  ? 'Passwort verbergen'
-                                  : 'Passwort anzeigen',
-                              onPressed: () => setState(
-                                () => _passwortSichtbar = !_passwortSichtbar,
-                              ),
-                              icon: Icon(
-                                _passwortSichtbar
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(40),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Anmelden',
+                            style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          validator: (wert) => (wert == null || wert.isEmpty)
-                              ? 'Bitte das Passwort eingeben.'
-                              : null,
-                        ),
-                        const SizedBox(height: 28),
-                        SizedBox(
-                          height: 52,
-                          child: FilledButton.icon(
-                            onPressed: _laedt ? null : _anmelden,
-                            icon: _laedt
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.login),
-                            label: Text(
-                              _laedt ? 'Anmeldung läuft ...' : 'Anmelden',
-                              style: const TextStyle(fontSize: 16),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Melde dich mit deinem Wartungszugang an.',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 32),
+                          TextFormField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.username],
+                            decoration: const InputDecoration(
+                              labelText: 'E-Mail',
+                              prefixIcon: Icon(Icons.mail_outline),
                             ),
+                            validator: (wert) {
+                              final text = wert?.trim() ?? '';
+                              if (text.isEmpty || !text.contains('@')) {
+                                return 'Bitte eine gültige E-Mail eingeben.';
+                              }
+                              return null;
+                            },
                           ),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          'API: $aktiveServerUrl',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 12,
+                          const SizedBox(height: 18),
+                          TextFormField(
+                            controller: _passwortController,
+                            obscureText: !_passwortSichtbar,
+                            autofillHints: const [AutofillHints.password],
+                            onFieldSubmitted: (_) => _anmelden(),
+                            decoration: InputDecoration(
+                              labelText: 'Passwort',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                tooltip: _passwortSichtbar
+                                    ? 'Passwort verbergen'
+                                    : 'Passwort anzeigen',
+                                onPressed: () => setState(
+                                  () => _passwortSichtbar = !_passwortSichtbar,
+                                ),
+                                icon: Icon(
+                                  _passwortSichtbar
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                              ),
+                            ),
+                            validator: (wert) => (wert == null || wert.isEmpty)
+                                ? 'Bitte das Passwort eingeben.'
+                                : null,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          children: [
-                            TextButton.icon(
-                              onPressed: _testeVerbindung
-                                  ? null
-                                  : _verbindungTesten,
-                              icon: _testeVerbindung
+                          const SizedBox(height: 28),
+                          SizedBox(
+                            height: 52,
+                            child: FilledButton.icon(
+                              onPressed: _laedt ? null : _anmelden,
+                              icon: _laedt
                                   ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
+                                      width: 20,
+                                      height: 20,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
+                                        color: Colors.white,
                                       ),
                                     )
-                                  : const Icon(Icons.wifi_tethering, size: 18),
-                              label: const Text('Verbindung testen'),
+                                  : const Icon(Icons.login),
+                              label: Text(
+                                _laedt ? 'Anmeldung läuft ...' : 'Anmelden',
+                                style: const TextStyle(fontSize: 16),
+                              ),
                             ),
-                            TextButton.icon(
-                              onPressed: _serverUrlAendern,
-                              icon: const Icon(Icons.dns_outlined, size: 18),
-                              label: const Text('Server-Adresse'),
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            'API: $aktiveServerUrl',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 12,
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            children: [
+                              TextButton.icon(
+                                onPressed: _testeVerbindung
+                                    ? null
+                                    : _verbindungTesten,
+                                icon: _testeVerbindung
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.wifi_tethering,
+                                        size: 18,
+                                      ),
+                                label: const Text('Verbindung testen'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _serverUrlAendern,
+                                icon: const Icon(Icons.dns_outlined, size: 18),
+                                label: const Text('Server-Adresse'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
