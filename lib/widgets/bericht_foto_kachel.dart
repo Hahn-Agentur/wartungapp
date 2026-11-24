@@ -20,13 +20,15 @@ class BerichtFotoKachel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return InkWell(
       onTap: onOeffnen,
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.blueGrey.withValues(alpha: 0.5)),
+          border: Border.all(color: scheme.outlineVariant),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -41,10 +43,10 @@ class BerichtFotoKachel extends StatelessWidget {
                   image: bild ?? FileImage(File(foto.pfad)),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
-                    color: Colors.grey.shade200,
-                    child: const Icon(
+                    color: scheme.surfaceContainerHighest,
+                    child: Icon(
                       Icons.broken_image_outlined,
-                      color: Colors.grey,
+                      color: scheme.onSurfaceVariant,
                       size: 48,
                     ),
                   ),

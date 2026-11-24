@@ -146,10 +146,12 @@ class _KomponenteDialogState extends State<KomponenteDialog> {
                   },
                 )
               else
-                const Text(
+                Text(
                   'Der Status wird über „Status ändern“ geändert und '
                   'protokolliert.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),

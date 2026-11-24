@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/status_farben.dart';
 import '../core/format.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
@@ -46,7 +47,7 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
         : 'Aktion fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
@@ -263,7 +264,7 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Wartung abgeschlossen.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -467,10 +468,12 @@ class _AnlageKarte extends StatelessWidget {
         shape: const Border(),
         collapsedShape: const Border(),
         leading: CircleAvatar(
-          backgroundColor: alleGeprueft ? Colors.green : Colors.blueGrey,
+          backgroundColor: alleGeprueft
+              ? farbeErfolg
+              : Theme.of(context).colorScheme.primary,
           child: Icon(
             alleGeprueft ? Icons.check : Icons.precision_manufacturing,
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onPrimary,
           ),
         ),
         title: Row(
@@ -570,7 +573,9 @@ class _KomponenteZeile extends StatelessWidget {
           dense: true,
           leading: Icon(
             geprueft ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: geprueft ? Colors.green : Colors.grey,
+            color: geprueft
+                ? farbeErfolg
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           title: Text('${komponente.name} • ${komponente.nummer}'),
           subtitle: Text('Stückzahl: ${komponente.stueckzahl}'),
@@ -597,7 +602,10 @@ class _KomponenteZeile extends StatelessWidget {
                 Text(
                   'Geprüft am ${formatiereZeitpunkt(_zeitpunkt(aktuell))}'
                   ' · ${komponentenStatusLabel(aktuell.neuerStatus)}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 if (bemerkung.isNotEmpty)
                   Text(

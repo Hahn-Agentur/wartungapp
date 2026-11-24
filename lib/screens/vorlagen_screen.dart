@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../models/plan_symbol.dart';
 import '../providers/plan_symbole_provider.dart';
 import '../services/api_client.dart';
@@ -16,7 +17,7 @@ class VorlagenScreen extends ConsumerWidget {
         : 'Aktion fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
@@ -45,7 +46,7 @@ class VorlagenScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Vorlage gespeichert.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -96,7 +97,7 @@ class VorlagenScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Vorlage gelöscht.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -145,7 +146,7 @@ class VorlagenScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+                    const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
                     const SizedBox(height: 12),
                     Text('$fehler', textAlign: TextAlign.center),
                     const SizedBox(height: 16),
@@ -208,7 +209,7 @@ class VorlagenScreen extends ConsumerWidget {
                                 child: Icon(
                                   Icons.warning_amber_rounded,
                                   size: 18,
-                                  color: Colors.orange,
+                                  color: farbeWarnung,
                                 ),
                               ),
                             ],

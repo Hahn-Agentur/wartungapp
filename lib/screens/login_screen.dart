@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../providers/auth_provider.dart';
 import '../providers/server_provider.dart';
 import '../services/api_client.dart';
@@ -47,7 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ? 'Server erreichbar: $url'
                 : 'Server antwortet, meldet aber ein Problem.',
           ),
-          backgroundColor: erreichbar ? Colors.green : Colors.orange,
+          backgroundColor: erreichbar ? farbeErfolg : farbeWarnung,
         ),
       );
     } catch (fehler) {
@@ -58,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           : 'Verbindung fehlgeschlagen: $fehler';
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+        SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
       );
     } finally {
       if (mounted) setState(() => _testeVerbindung = false);
@@ -85,14 +86,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Server-Adresse gespeichert: $gespeichert'),
-          backgroundColor: Colors.green,
+          backgroundColor: farbeErfolg,
         ),
       );
     } on FormatException catch (fehler) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(fehler.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(fehler.message), backgroundColor: farbeGefahr),
       );
     }
   }
@@ -114,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           : 'Anmeldung fehlgeschlagen: $fehler';
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+        SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
       );
     } finally {
       if (mounted) setState(() => _laedt = false);

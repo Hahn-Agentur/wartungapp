@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../models/anlage.dart';
 import '../models/bereich.dart';
 import '../models/kunde.dart';
@@ -254,7 +255,9 @@ class _AnlageKarte extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${treffer.kunde.name} • ${treffer.bereich.name}',
-                style: const TextStyle(color: Colors.grey),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -309,7 +312,7 @@ class _Fehler extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+          const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
           const SizedBox(height: 12),
           Text('$fehler', textAlign: TextAlign.center),
           const SizedBox(height: 16),

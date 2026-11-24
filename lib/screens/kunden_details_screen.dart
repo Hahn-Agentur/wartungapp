@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/bereich.dart';
 import '../models/kunde.dart';
@@ -25,7 +26,7 @@ class KundenDetailsScreen extends ConsumerWidget {
               ? fehler.message
               : 'Aktion fehlgeschlagen: $fehler',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: farbeGefahr,
       ),
     );
   }
@@ -98,7 +99,7 @@ class KundenDetailsScreen extends ConsumerWidget {
               child: const Text('Abbrechen'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: farbeGefahr),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Endgültig löschen'),
             ),
@@ -282,7 +283,7 @@ class _Inhalt extends StatelessWidget {
           if (istAdmin)
             IconButton(
               tooltip: 'Kunde löschen',
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: const Icon(Icons.delete_outline, color: farbeGefahr),
               onPressed: kundeLoeschen,
             ),
         ],
@@ -336,23 +337,29 @@ class _Inhalt extends StatelessWidget {
             const SizedBox(height: 15),
             Expanded(
               child: kunde.bereiche.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.factory_outlined,
                             size: 55,
-                            color: Colors.grey,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
-                          SizedBox(height: 12),
-                          Text(
+                          const SizedBox(height: 12),
+                          const Text(
                             'Noch keine Bereiche vorhanden',
                             style: TextStyle(fontSize: 18),
                           ),
                           Text(
                             'Lege den ersten Produktionsbereich an.',
-                            style: TextStyle(color: Colors.grey),
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -394,7 +401,7 @@ class _Inhalt extends StatelessWidget {
                                     tooltip: 'Bereich löschen',
                                     icon: const Icon(
                                       Icons.delete_outline,
-                                      color: Colors.red,
+                                      color: farbeGefahr,
                                     ),
                                     onPressed: () => bereichLoeschen(bereich),
                                   ),

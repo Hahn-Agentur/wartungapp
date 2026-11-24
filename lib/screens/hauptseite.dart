@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../providers/navigation_provider.dart';
@@ -166,7 +167,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
         : 'Aktualisieren fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 

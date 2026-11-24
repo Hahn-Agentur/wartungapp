@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../core/status_farben.dart';
 import '../core/format.dart';
 import '../models/bericht.dart';
 import '../models/komponenten_foto.dart';
@@ -65,7 +66,7 @@ class _BerichtScreenState extends State<BerichtScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('PDF konnte nicht erstellt werden: $fehler'),
-        backgroundColor: Colors.red,
+        backgroundColor: farbeGefahr,
       ),
     );
   }
@@ -110,7 +111,7 @@ class _BerichtScreenState extends State<BerichtScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('PDF gespeichert: $pfad'),
-          backgroundColor: Colors.green,
+          backgroundColor: farbeErfolg,
         ),
       );
     } catch (fehler) {

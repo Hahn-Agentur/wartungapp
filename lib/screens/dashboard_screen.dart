@@ -35,9 +35,9 @@ class DashboardScreen extends ConsumerWidget {
             style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Überblick über Kunden, Anlagen und Wartungen',
-            style: TextStyle(fontSize: 16, color: Colors.grey),
+            style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 28),
           Wrap(
@@ -193,7 +193,10 @@ class _InfoEintrag extends StatelessWidget {
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(
             hinweis,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

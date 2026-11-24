@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/status_farben.dart';
 import '../models/komponenten_foto.dart';
 import 'dialogs/text_eingabe_dialog.dart';
 
@@ -41,7 +42,7 @@ class _FotoVorschauDialogState extends State<FotoVorschauDialog> {
 
   void _fehlerZeigen(Object fehler) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$fehler'), backgroundColor: Colors.red),
+      SnackBar(content: Text('$fehler'), backgroundColor: farbeGefahr),
     );
   }
 
@@ -137,7 +138,10 @@ class _FotoVorschauDialogState extends State<FotoVorschauDialog> {
                     IconButton(
                       tooltip: 'Foto löschen',
                       onPressed: _arbeitet ? null : _loeschen,
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: farbeGefahr,
+                      ),
                     ),
                   IconButton(
                     tooltip: 'Schließen',

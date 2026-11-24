@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../models/benutzer.dart';
 import '../providers/auth_provider.dart';
 import '../providers/benutzer_provider.dart';
@@ -16,13 +17,13 @@ class BenutzerScreen extends ConsumerWidget {
         : 'Aktion fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
   void _erfolgZeigen(BuildContext context, String nachricht) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.green),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeErfolg),
     );
   }
 
@@ -171,7 +172,7 @@ class BenutzerScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+                    const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
                     const SizedBox(height: 12),
                     Text('$fehler', textAlign: TextAlign.center),
                     const SizedBox(height: 16),
@@ -207,11 +208,18 @@ class BenutzerScreen extends ConsumerWidget {
                         leading: CircleAvatar(
                           radius: 26,
                           backgroundColor: eintrag.aktiv
-                              ? (eintrag.istAdmin
-                                    ? Colors.blue
-                                    : Colors.blueGrey)
-                              : Colors.grey,
-                          child: const Icon(Icons.person, color: Colors.white),
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
+                          child: Icon(
+                            Icons.person,
+                            color: eintrag.aktiv
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                          ),
                         ),
                         title: Row(
                           children: [

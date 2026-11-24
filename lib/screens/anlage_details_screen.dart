@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/status_farben.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/anlagen_komponente.dart';
@@ -48,7 +49,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
     };
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
@@ -122,7 +123,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
             ),
             if (anlage.fotoPfad != null)
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                leading: const Icon(Icons.delete_outline, color: farbeGefahr),
                 title: const Text('Foto entfernen'),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -349,19 +350,25 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
   }
 
   Widget _fotoPlatzhalter() {
-    return const Column(
+    final scheme = Theme.of(context).colorScheme;
+
+    return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.add_a_photo_outlined, size: 42, color: Colors.grey),
-        SizedBox(height: 10),
-        Text(
+        Icon(
+          Icons.add_a_photo_outlined,
+          size: 42,
+          color: scheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: 10),
+        const Text(
           'Anlagenfoto hinzufügen',
           style: TextStyle(fontWeight: FontWeight.w500),
         ),
-        SizedBox(height: 5),
+        const SizedBox(height: 5),
         Text(
           'Kamera oder Galerie',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
       ],
     );
@@ -369,6 +376,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
 
   Widget _anlagenFoto(Anlage anlage) {
     final fotoPfad = anlage.fotoPfad;
+    final scheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onTap: _fotoMenueOeffnen,
@@ -376,9 +384,9 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
         height: 190,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.grey.shade200,
+          color: scheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade400),
+          border: Border.all(color: scheme.outlineVariant),
         ),
         child: fotoPfad == null
             ? _fotoPlatzhalter()
@@ -556,17 +564,19 @@ class _Inhalt extends StatelessWidget {
             const SizedBox(height: 15),
             Expanded(
               child: anlage.komponenten.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.settings_outlined,
                             size: 55,
-                            color: Colors.grey,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
-                          SizedBox(height: 12),
-                          Text(
+                          const SizedBox(height: 12),
+                          const Text(
                             'Noch keine Komponenten vorhanden',
                             style: TextStyle(fontSize: 18),
                           ),
@@ -604,9 +614,11 @@ class _Inhalt extends StatelessWidget {
                                       const SizedBox(height: 4),
                                       Text(
                                         'Stückzahl: ${komponente.stueckzahl}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.blueGrey,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
                                         ),
                                       ),
                                     ],

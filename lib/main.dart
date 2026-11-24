@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/status_farben.dart';
 import 'core/orientation.dart';
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
@@ -61,16 +62,20 @@ class _LadeSeite extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.build_circle_outlined, size: 64, color: Colors.blue),
-            SizedBox(height: 20),
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Anmeldung wird geprüft ...'),
+            Icon(
+              Icons.build_circle_outlined,
+              size: 64,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            const Text('Anmeldung wird geprüft ...'),
           ],
         ),
       ),
@@ -94,7 +99,7 @@ class _FehlerSeite extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off, size: 56, color: Colors.red),
+                const Icon(Icons.cloud_off, size: 56, color: farbeGefahr),
                 const SizedBox(height: 16),
                 const Text(
                   'Backend nicht erreichbar',

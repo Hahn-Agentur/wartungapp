@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../models/kunde.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
@@ -34,7 +35,7 @@ class _KundenScreenState extends ConsumerState<KundenScreen> {
               ? fehler.message
               : 'Aktion fehlgeschlagen: $fehler',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: farbeGefahr,
       ),
     );
   }
@@ -244,7 +245,7 @@ class _KundenFehler extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+          const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
           const SizedBox(height: 12),
           Text('$fehler', textAlign: TextAlign.center),
           const SizedBox(height: 16),

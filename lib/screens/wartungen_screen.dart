@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../core/format.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/wartung.dart';
@@ -21,7 +22,7 @@ class WartungenScreen extends ConsumerWidget {
         : 'Aktion fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
@@ -52,7 +53,7 @@ class WartungenScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Wartung gespeichert.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -99,7 +100,7 @@ class WartungenScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Wartung gelöscht.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -266,13 +267,7 @@ class _StatusChip extends StatelessWidget {
 
   final WartungStatus status;
 
-  Color get _farbe {
-    return switch (status) {
-      WartungStatus.geplant => Colors.blueGrey,
-      WartungStatus.inArbeit => Colors.orange,
-      WartungStatus.abgeschlossen => Colors.green,
-    };
-  }
+  Color get _farbe => wartungStatusFarbe(status);
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +297,7 @@ class _Fehler extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+          const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
           const SizedBox(height: 12),
           Text('$fehler', textAlign: TextAlign.center),
           const SizedBox(height: 16),

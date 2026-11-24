@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/bereich.dart';
@@ -26,7 +27,7 @@ class BereichDetailsScreen extends ConsumerWidget {
               ? fehler.message
               : 'Aktion fehlgeschlagen: $fehler',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: farbeGefahr,
       ),
     );
   }
@@ -223,23 +224,29 @@ class _Inhalt extends StatelessWidget {
             const SizedBox(height: 15),
             Expanded(
               child: bereich.anlagen.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.precision_manufacturing,
                             size: 55,
-                            color: Colors.grey,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
-                          SizedBox(height: 12),
-                          Text(
+                          const SizedBox(height: 12),
+                          const Text(
                             'Noch keine Anlagen vorhanden',
                             style: TextStyle(fontSize: 18),
                           ),
                           Text(
                             'Lege die erste Anlage an.',
-                            style: TextStyle(color: Colors.grey),
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -279,7 +286,7 @@ class _Inhalt extends StatelessWidget {
                                     tooltip: 'Anlage löschen',
                                     icon: const Icon(
                                       Icons.delete_outline,
-                                      color: Colors.red,
+                                      color: farbeGefahr,
                                     ),
                                     onPressed: () => anlageLoeschen(anlage),
                                   ),

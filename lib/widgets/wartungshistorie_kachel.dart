@@ -16,8 +16,11 @@ class WartungshistorieKachel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final neuerStatus = komponentenStatusAusApi(eintrag.neuerStatus);
-    final farbe = neuerStatus == null ? Colors.grey : statusFarbe(neuerStatus);
+    final farbe = neuerStatus == null
+        ? scheme.onSurfaceVariant
+        : statusFarbe(neuerStatus);
 
     return Card(
       margin: EdgeInsets.only(bottom: kompakt ? 6 : 8),
@@ -45,12 +48,18 @@ class WartungshistorieKachel extends StatelessWidget {
                   Text(
                     '${eintrag.komponenteNummer} – '
                     '${eintrag.komponenteName}',
-                    style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
                   ),
                   Text(
                     '${formatiereZeitpunkt(eintrag.ereignetAm)} • '
                     '${eintrag.technikerName ?? 'Unbekannt'}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                   if (eintrag.bemerkung.isNotEmpty)
                     Padding(

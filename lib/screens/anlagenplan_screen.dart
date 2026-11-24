@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/komponenten_status.dart';
@@ -9,7 +10,6 @@ import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../services/api_client.dart';
 import '../widgets/plan/plan_canvas.dart';
-import '../widgets/status_anzeige.dart';
 import 'anlage_details_screen.dart';
 import 'anlagenplan_editor_screen.dart';
 
@@ -60,7 +60,7 @@ class _AnlagenplanScreenState extends ConsumerState<AnlagenplanScreen> {
         : 'Aktion fehlgeschlagen: $fehler';
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+      SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
     );
   }
 
@@ -216,7 +216,9 @@ class _PlanInhalt extends StatelessWidget {
                     Text(
                       '${daten.plan.name} • A3 quer • '
                       '${daten.elemente.length} Element(e)',
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -269,7 +271,10 @@ class _Legende extends StatelessWidget {
           farbe: statusFarbe(KomponentenStatus.nichtInOrdnung),
           text: 'Störung',
         ),
-        const _LegendenPunkt(farbe: Colors.grey, text: 'Entwurf / ohne Status'),
+        _LegendenPunkt(
+          farbe: Theme.of(context).colorScheme.onSurfaceVariant,
+          text: 'Entwurf / ohne Status',
+        ),
       ],
     );
   }
@@ -322,7 +327,11 @@ class _KeinPlan extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.map_outlined, size: 56, color: Colors.grey),
+              Icon(
+                Icons.map_outlined,
+                size: 56,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 16),
               Text(
                 'Noch kein Anlagenplan für $bereichName',
@@ -366,7 +375,7 @@ class _PlanFehler extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+          const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
           const SizedBox(height: 12),
           Text('$fehler', textAlign: TextAlign.center),
           const SizedBox(height: 16),

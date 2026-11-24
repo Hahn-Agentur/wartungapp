@@ -39,17 +39,19 @@ class StatusZaehler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     if (_gesamt == 0 && nurGroesserNull) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: 0.12),
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: const Text(
+        child: Text(
           'Keine Komponenten',
           style: TextStyle(
-            color: Colors.grey,
+            color: scheme.onSurfaceVariant,
             fontWeight: FontWeight.bold,
             fontSize: 12,
           ),

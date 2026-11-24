@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../core/format.dart';
 import '../models/bericht.dart';
 import '../models/kunde.dart';
@@ -74,7 +75,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
           ? fehler.message
           : 'Bericht konnte nicht erstellt werden: $fehler';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(nachricht), backgroundColor: Colors.red),
+        SnackBar(content: Text(nachricht), backgroundColor: farbeGefahr),
       );
       return;
     }
@@ -82,7 +83,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Bericht erstellt.'),
-        backgroundColor: Colors.green,
+        backgroundColor: farbeErfolg,
       ),
     );
   }
@@ -119,7 +120,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
     if (!mounted || fehler == null) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$fehler'), backgroundColor: Colors.red),
+      SnackBar(content: Text('$fehler'), backgroundColor: farbeGefahr),
     );
   }
 
@@ -328,7 +329,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
                               onPressed: () => _loeschen(bericht),
                               icon: const Icon(
                                 Icons.delete_outline,
-                                color: Colors.red,
+                                color: farbeGefahr,
                               ),
                             ),
                           ],

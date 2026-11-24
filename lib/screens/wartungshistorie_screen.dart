@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/status_farben.dart';
 import '../providers/wartungshistorie_provider.dart';
 import '../widgets/wartungshistorie_kachel.dart';
 
@@ -35,7 +36,7 @@ class _WartungshistorieScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, size: 48, color: Colors.red),
+              const Icon(Icons.cloud_off, size: 48, color: farbeGefahr),
               const SizedBox(height: 12),
               Text('$fehler', textAlign: TextAlign.center),
               const SizedBox(height: 16),
