@@ -597,3 +597,70 @@ describe('Komponentenrechte', () => {
     expect(historie.body.length).toBeGreaterThan(0);
   });
 });
+
+describe('Kunden löschen (Kaskade)', () => {
+  it('löscht den Kunden samt Bereichen, Anlagen und Komponenten', async () => {
+    const kunde = await request(app)
+      .post('/api/kunden')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Kaskade GmbH', nummer: 'IT-KASKADE' });
+    expect(kunde.status).toBe(201);
+    const kaskadeKundenId = kunde.body.id as string;
+
+    const bereich = await request(app)
+      .post('/api/bereiche')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ kundenId: kaskadeKundenId, name: 'Kaskadenhalle' });
+    expect(bereich.status).toBe(201);
+    const kaskadeBereichId = bereich.body.id as string;
+
+    const anlage = await request(app)
+      .post('/api/anlagen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        bereicheId: kaskadeBereichId,
+        name: 'Kaskadenpresse',
+        nummer: 'A-KASKADE',
+      });
+    expect(anlage.status).toBe(201);
+    const kaskadeAnlagenId = anlage.body.id as string;
+
+    const komponente = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        anlagenId: kaskadeAnlagenId,
+        name: 'Kaskadenpumpe',
+        nummer: 'K-KASKADE',
+      });
+    expect(komponente.status).toBe(201);
+    const kaskadeKomponenteId = komponente.body.id as string;
+
+    const loeschen = await request(app)
+      .delete(`/api/kunden/${kaskadeKundenId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+    expect(loeschen.status).toBe(204);
+
+    const snapshot = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    const idsVon = (schluessel: string) =>
+      (snapshot.body[schluessel] as Array<{ id: string }>).map(
+        (eintrag) => eintrag.id,
+      );
+
+    expect(idsVon('kunden')).not.toContain(kaskadeKundenId);
+    expect(idsVon('bereiche')).not.toContain(kaskadeBereichId);
+    expect(idsVon('anlagen')).not.toContain(kaskadeAnlagenId);
+    expect(idsVon('komponenten')).not.toContain(kaskadeKomponenteId);
+  });
+
+  it('weist Techniker beim Löschen von Kunden ab', async () => {
+    const antwort = await request(app)
+      .delete(`/api/kunden/${kundenId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(antwort.status).toBe(403);
+  });
+});

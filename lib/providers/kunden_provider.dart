@@ -339,6 +339,34 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     );
   }
 
+  /// Löscht einen Kunden samt Bereichen, Anlagen und Komponenten.
+  Future<void> kundeLoeschen(String kundenId) async {
+    final eintrag = _kundeMitId(kundenId);
+
+    final anlagenFotos = [
+      for (final bereich in eintrag.kunde.bereiche)
+        for (final anlage in bereich.anlagen)
+          (id: anlage.id, pfad: anlage.fotoPfad),
+    ];
+
+    final komponentenIds = [
+      for (final bereich in eintrag.kunde.bereiche)
+        for (final anlage in bereich.anlagen)
+          for (final komponente in anlage.komponenten) komponente.id,
+    ];
+
+    await _api.delete('/api/kunden/$kundenId');
+
+    for (final foto in anlagenFotos) {
+      await _entferneFotoQuietly(foto.id, foto.pfad);
+    }
+
+    await _entferneFotosFuerKomponenten(komponentenIds);
+
+    final kunden = [..._kunden]..removeAt(eintrag.index);
+    state = AsyncData(kunden);
+  }
+
   // ----------------------------------------------------------
   // BEREICHE
   // ----------------------------------------------------------

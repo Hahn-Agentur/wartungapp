@@ -578,6 +578,55 @@ void main() {
     expect((nachher.dy - vorher.dy).abs(), lessThan(10));
   });
 
+  testWidgets('Admin löscht einen Kunden samt Baum', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kundendetails'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Kunde löschen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kunden komplett löschen?'), findsOneWidget);
+    expect(find.text('Bereiche: 1'), findsOneWidget);
+    expect(find.text('Anlagen: 1'), findsOneWidget);
+    expect(find.text('Komponenten: 1'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Endgültig löschen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Muster Industrie GmbH'), findsNothing);
+  });
+
   testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
@@ -844,6 +893,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Anlagensuche'), findsOneWidget);
+    expect(find.text('Bitte einen Kunden auswählen.'), findsOneWidget);
+
+    final kundenDropdown = find.descendant(
+      of: find.byType(AnlagenScreen),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+
+    await tester.tap(kundenDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muster Industrie GmbH (K-1001)').last);
+    await tester.pumpAndSettle();
 
     final suchfeld = find.descendant(
       of: find.byType(AnlagenScreen),

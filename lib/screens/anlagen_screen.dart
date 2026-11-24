@@ -19,10 +19,8 @@ class AnlagenScreen extends ConsumerStatefulWidget {
 }
 
 class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
-  static const _alleKunden = '__alle__';
-
   final TextEditingController _nummerController = TextEditingController();
-  String _kundenId = _alleKunden;
+  String? _kundenId;
 
   @override
   void dispose() {
@@ -32,17 +30,20 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
 
   void _zuruecksetzen() {
     setState(() {
-      _kundenId = _alleKunden;
+      _kundenId = null;
       _nummerController.clear();
     });
   }
 
   List<AnlagenTreffer> _treffer(List<Kunde> kunden) {
+    final kundenId = _kundenId;
+    if (kundenId == null) return const [];
+
     final text = _nummerController.text.toLowerCase().trim();
     final treffer = <AnlagenTreffer>[];
 
     for (final kunde in kunden) {
-      if (_kundenId != _alleKunden && kunde.id != _kundenId) continue;
+      if (kunde.id != kundenId) continue;
 
       for (final bereich in kunde.bereiche) {
         for (final anlage in bereich.anlagen) {
@@ -94,18 +95,15 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
                 width: 300,
                 child: kundenAsync.when(
                   data: (kunden) => DropdownButtonFormField<String>(
-                    key: ValueKey(_kundenId),
+                    key: ValueKey(_kundenId ?? 'leer'),
                     initialValue: _kundenId,
                     isExpanded: true,
+                    hint: const Text('Kunde auswählen'),
                     decoration: const InputDecoration(
                       labelText: 'Kunde',
                       border: OutlineInputBorder(),
                     ),
                     items: [
-                      const DropdownMenuItem(
-                        value: _alleKunden,
-                        child: Text('Alle Kunden'),
-                      ),
                       for (final kunde in kunden)
                         if (kunde.id != null)
                           DropdownMenuItem(
@@ -116,8 +114,7 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
                             ),
                           ),
                     ],
-                    onChanged: (wert) =>
-                        setState(() => _kundenId = wert ?? _alleKunden),
+                    onChanged: (wert) => setState(() => _kundenId = wert),
                   ),
                   loading: () => const SizedBox(
                     height: 56,
@@ -130,6 +127,7 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
                 width: 340,
                 child: TextField(
                   controller: _nummerController,
+                  enabled: _kundenId != null,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: 'Anlagennummer oder -name',
@@ -164,10 +162,21 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
                 erneutVersuchen: () =>
                     ref.read(kundenProvider.notifier).aktualisieren(),
               ),
-              data: (kunden) => _TrefferListe(
-                treffer: _treffer(kunden),
-                onOeffnen: _anlageOeffnen,
-              ),
+              data: (kunden) {
+                if (_kundenId == null) {
+                  return const Center(
+                    child: Text(
+                      'Bitte einen Kunden auswählen.',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  );
+                }
+
+                return _TrefferListe(
+                  treffer: _treffer(kunden),
+                  onOeffnen: _anlageOeffnen,
+                );
+              },
             ),
           ),
         ],

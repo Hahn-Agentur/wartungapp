@@ -38,6 +38,10 @@ export interface RessourceKonfiguration {
     id: string,
     benutzer: Benutzer,
   ) => Promise<boolean>;
+
+  /// Wird beim Löschen innerhalb derselben Transaktion ausgeführt, um
+  /// abhängige Datensätze mitzulöschen (Soft-Delete).
+  kaskade?: (tx: Database, id: string) => Promise<void>;
   filter?: (query: Record<string, unknown>) =>
     | {
         where: string;
@@ -161,6 +165,57 @@ export const ressourcen: RessourceKonfiguration[] = [
     schemaTeil: kundenSchema.partial(),
     sortierung: 'name',
     schreibRollen: ['admin'],
+    kaskade: async (tx, kundenId) => {
+      await tx.query(
+        `UPDATE app.plan_elemente
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL
+            AND plan_id IN (
+              SELECT p.id
+                FROM app.anlagenplaene p
+                JOIN app.bereiche b ON b.id = p.bereich_id
+               WHERE b.kunden_id = $1)`,
+        [kundenId],
+      );
+      await tx.query(
+        `UPDATE app.anlagenplaene
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL
+            AND bereich_id IN (
+              SELECT id FROM app.bereiche WHERE kunden_id = $1)`,
+        [kundenId],
+      );
+      await tx.query(
+        `UPDATE app.komponenten
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL
+            AND anlagen_id IN (
+              SELECT a.id
+                FROM app.anlagen a
+                JOIN app.bereiche b ON b.id = a.bereiche_id
+               WHERE b.kunden_id = $1)`,
+        [kundenId],
+      );
+      await tx.query(
+        `UPDATE app.anlagen
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL
+            AND bereiche_id IN (
+              SELECT id FROM app.bereiche WHERE kunden_id = $1)`,
+        [kundenId],
+      );
+      await tx.query(
+        `UPDATE app.bereiche
+            SET geloescht_am = now(), revision = revision + 1,
+                aktualisiert_am = now()
+          WHERE geloescht_am IS NULL AND kunden_id = $1`,
+        [kundenId],
+      );
+    },
   },
   {
     pfad: 'bereiche',
@@ -455,6 +510,10 @@ export async function wendeOperationAn(
     );
     const zeile = ergebnis.rows[0]!;
     const apiZeile = zuApi(zeile, ressource);
+
+    if (ressource.kaskade) {
+      await ressource.kaskade(tx, id);
+    }
 
     await protokolliere(tx, {
       entity: ressource.entity,

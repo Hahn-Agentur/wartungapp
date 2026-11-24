@@ -51,6 +51,74 @@ class KundenDetailsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _kundeLoeschen(
+    BuildContext context,
+    WidgetRef ref,
+    Kunde kunde,
+  ) async {
+    final anzahlBereiche = kunde.bereiche.length;
+    final anzahlAnlagen = kunde.bereiche.fold<int>(
+      0,
+      (summe, bereich) => summe + bereich.anlagen.length,
+    );
+    final anzahlKomponenten = kunde.bereiche.fold<int>(
+      0,
+      (summe, bereich) =>
+          summe +
+          bereich.anlagen.fold<int>(
+            0,
+            (anzahl, anlage) => anzahl + anlage.komponenten.length,
+          ),
+    );
+
+    final bestaetigt = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Kunden komplett löschen?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Möchtest du "${kunde.name}" wirklich löschen?'),
+              const SizedBox(height: 16),
+              Text('Bereiche: $anzahlBereiche'),
+              Text('Anlagen: $anzahlAnlagen'),
+              Text('Komponenten: $anzahlKomponenten'),
+              const SizedBox(height: 16),
+              const Text(
+                'Alle Bereiche, Anlagen und deren Komponenten werden '
+                'gelöscht. Das kann nicht rückgängig gemacht werden.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Endgültig löschen'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!context.mounted || bestaetigt != true) return;
+
+    try {
+      await ref.read(kundenProvider.notifier).kundeLoeschen(kundenId);
+    } catch (fehler) {
+      if (context.mounted) _fehlerZeigen(context, fehler);
+      return;
+    }
+
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _bereichBearbeiten(
     BuildContext context,
     WidgetRef ref,
@@ -169,6 +237,7 @@ class KundenDetailsScreen extends ConsumerWidget {
           kunde: kunde,
           istAdmin: ref.watch(aktuellerBenutzerProvider)?.istAdmin ?? false,
           kundeBearbeiten: () => _kundeBearbeiten(context, ref, kunde),
+          kundeLoeschen: () => _kundeLoeschen(context, ref, kunde),
           bereichHinzufuegen: () => _bereichHinzufuegen(context, ref),
           bereichBearbeiten: (bereich) =>
               _bereichBearbeiten(context, ref, bereich),
@@ -184,6 +253,7 @@ class _Inhalt extends StatelessWidget {
     required this.kunde,
     required this.istAdmin,
     required this.kundeBearbeiten,
+    required this.kundeLoeschen,
     required this.bereichHinzufuegen,
     required this.bereichBearbeiten,
     required this.bereichLoeschen,
@@ -192,6 +262,7 @@ class _Inhalt extends StatelessWidget {
   final Kunde kunde;
   final bool istAdmin;
   final VoidCallback kundeBearbeiten;
+  final VoidCallback kundeLoeschen;
   final VoidCallback bereichHinzufuegen;
   final void Function(Bereich bereich) bereichBearbeiten;
   final void Function(Bereich bereich) bereichLoeschen;
@@ -207,6 +278,12 @@ class _Inhalt extends StatelessWidget {
               tooltip: 'Kunde bearbeiten',
               icon: const Icon(Icons.edit_outlined),
               onPressed: kundeBearbeiten,
+            ),
+          if (istAdmin)
+            IconButton(
+              tooltip: 'Kunde löschen',
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: kundeLoeschen,
             ),
         ],
       ),

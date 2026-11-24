@@ -569,4 +569,24 @@ void main() {
     await notifier().bereichLoeschen(kundenId, ids.bereichId);
     expect(findeKunde(await kunden(), kundenId)!.bereiche, isEmpty);
   });
+
+  test('löscht einen Kunden komplett samt Bereichen, Anlagen und '
+      'Komponenten', () async {
+    final kundenId = await neuenKundenAnlegen();
+    final ids = await bereichUndAnlageAnlegen(kundenId);
+
+    await notifier().komponenteHinzufuegen(
+      ids.anlageId,
+      const AnlagenKomponente(name: 'Motor', nummer: 'M-1', beschreibung: ''),
+    );
+    await notifier().anlageFotoUebernehmen(ids.anlageId, '/tmp/foto.jpg');
+
+    expect(fotoService.pfade.containsKey(ids.anlageId), isTrue);
+
+    await notifier().kundeLoeschen(kundenId);
+
+    expect(findeKunde(await kunden(), kundenId), isNull);
+    expect(findeBereich(await kunden(), ids.bereichId), isNull);
+    expect(fotoService.pfade.containsKey(ids.anlageId), isFalse);
+  });
 }
