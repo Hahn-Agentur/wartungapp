@@ -10,6 +10,7 @@ import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
 import 'benutzer_screen.dart';
 import 'dashboard_screen.dart';
+import 'einstellungen_screen.dart';
 import 'kunden_screen.dart';
 import 'vorlagen_screen.dart';
 import 'wartungen_screen.dart';
@@ -66,7 +67,7 @@ class Hauptseite extends ConsumerWidget {
       titel: 'Einstellungen',
       symbol: Icons.settings,
       id: HauptTab.einstellungen,
-      seite: _Platzhalter(titel: 'Einstellungen'),
+      seite: EinstellungenScreen(),
     ),
   ];
 
@@ -248,22 +249,6 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
             icon: const Icon(Icons.logout),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Platzhalter extends StatelessWidget {
-  const _Platzhalter({required this.titel});
-
-  final String titel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        titel,
-        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
       ),
     );
   }

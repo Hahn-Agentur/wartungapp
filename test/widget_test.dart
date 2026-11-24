@@ -888,6 +888,45 @@ void main() {
     );
   });
 
+  testWidgets('Einstellungen schalten das Theme um', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Einstellungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Darstellung'), findsOneWidget);
+
+    await tester.tap(find.text('Dunkel'));
+    await tester.pumpAndSettle();
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+  });
+
   testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;

@@ -5,6 +5,7 @@ import 'core/status_farben.dart';
 import 'core/orientation.dart';
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
+import 'providers/theme_provider.dart';
 import 'screens/hauptseite.dart';
 import 'screens/login_screen.dart';
 
@@ -18,11 +19,13 @@ void main() async {
   runApp(const ProviderScope(child: WartungsApp()));
 }
 
-class WartungsApp extends StatelessWidget {
+class WartungsApp extends ConsumerWidget {
   const WartungsApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Wartungsmanagement',
@@ -31,7 +34,7 @@ class WartungsApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.hell,
       darkTheme: AppTheme.dunkel,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       home: const AuthGate(),
     );
   }

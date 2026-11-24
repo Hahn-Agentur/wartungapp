@@ -210,6 +210,22 @@ class AppDatabase extends _$AppDatabase {
     )..where((t) => t.key.equals('$_anlagenFotoPraefix$anlagenId'))).go();
   }
 
+  /// Liest einen lokalen Meta-Wert (z. B. eine Einstellung).
+  Future<String?> metaLesen(String schluessel) async {
+    final zeile = await (select(
+      localMeta,
+    )..where((t) => t.key.equals(schluessel))).getSingleOrNull();
+
+    return zeile?.value;
+  }
+
+  /// Schreibt einen lokalen Meta-Wert (legt ihn an oder aktualisiert ihn).
+  Future<void> metaSchreiben(String schluessel, String wert) async {
+    await into(localMeta).insertOnConflictUpdate(
+      LocalMetaCompanion.insert(key: schluessel, value: wert),
+    );
+  }
+
   Future<String> geraeteId() async {
     const schluessel = 'geraete_id';
     final vorhanden = await (select(
