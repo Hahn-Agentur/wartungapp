@@ -368,6 +368,8 @@ class FakeApiClient extends ApiClient {
         'id': 'historie-${_historie.length + 1}',
         'komponenteId': komponentenId,
         'neuerStatus': koerper['neuerStatus'],
+        'bemerkung': koerper['bemerkung'],
+        'ereignetAm': DateTime.now().toIso8601String(),
         'wartungId': ?wartungId,
       };
       _historie.add(historieEintrag);

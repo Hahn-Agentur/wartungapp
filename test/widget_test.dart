@@ -691,6 +691,75 @@ void main() {
     expect(find.textContaining('Fortschritt: 1 von 1'), findsOneWidget);
   });
 
+  testWidgets('Wartung zeigt Komponentenfoto und Prüf-Beschreibung', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final datenbank = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(datenbank.close);
+
+    await datenbank.komponentenFotoSpeichern(
+      KomponentenFotosCompanion.insert(
+        komponenteId: 'komponente-1',
+        pfad: '/tmp/defekt.jpg',
+        beschreibung: 'Defekt',
+        mimeTyp: 'image/jpeg',
+        aufgenommenAm: DateTime(2026, 1, 1),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(datenbank),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Wartungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Jahreswartung'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Defekt'), findsOneWidget);
+    expect(find.text('Foto'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Prüfen'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Antrieb geprüft',
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Antrieb geprüft'), findsOneWidget);
+  });
+
   testWidgets('Techniker sieht zugewiesene Wartung ohne Admin-Aktionen', (
     tester,
   ) async {

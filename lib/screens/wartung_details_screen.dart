@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/format.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/anlagen_komponente.dart';
+import '../models/komponenten_foto.dart';
 import '../models/wartung.dart';
 import '../models/wartungs_historie_eintrag.dart';
 import '../providers/auth_provider.dart';
@@ -14,7 +17,13 @@ import '../providers/wartungen_provider.dart';
 import '../services/api_client.dart';
 import '../widgets/dialogs/komponente_dialog.dart';
 import '../widgets/dialogs/komponente_status_dialog.dart';
+import '../widgets/dialogs/text_eingabe_dialog.dart';
+import '../widgets/foto_vorschau_dialog.dart';
 import '../widgets/status_anzeige.dart';
+
+/// Zeitpunkt eines Historieneintrags (Ereignis, sonst Erfassung).
+DateTime? _zeitpunkt(WartungsHistorieEintrag eintrag) =>
+    eintrag.ereignetAm ?? eintrag.erstelltAm;
 
 class WartungDetailsScreen extends ConsumerStatefulWidget {
   const WartungDetailsScreen({super.key, required this.wartungId});
@@ -27,6 +36,8 @@ class WartungDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
+  final ImagePicker _fotoPicker = ImagePicker();
+
   bool _busy = false;
 
   void _fehlerZeigen(Object fehler) {
@@ -85,6 +96,92 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
     setState(() => _busy = false);
 
     if (fehler != null) _fehlerZeigen(fehler);
+  }
+
+  Future<void> _fotoHinzufuegen(AnlagenKomponente komponente) async {
+    final komponentenId = komponente.id;
+    if (komponentenId == null) return;
+
+    final quelle = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Foto aufnehmen'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Aus Galerie auswählen'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || quelle == null) return;
+
+    try {
+      final foto = await _fotoPicker.pickImage(
+        source: quelle,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+
+      if (!mounted || foto == null) return;
+
+      final beschreibung = await _beschreibungErfassen();
+
+      if (!mounted || beschreibung == null) return;
+
+      await ref
+          .read(kundenProvider.notifier)
+          .fotoHinzufuegen(komponentenId, foto.path, beschreibung);
+    } on PlatformException catch (fehler) {
+      if (mounted) _fehlerZeigen(fehler.message ?? fehler.code);
+    } catch (fehler) {
+      if (mounted) _fehlerZeigen(fehler);
+    }
+  }
+
+  Future<String?> _beschreibungErfassen() async {
+    final ergebnis = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => const TextEingabeDialog(
+        titel: 'Foto anhängen',
+        label: 'Kurze Beschreibung',
+        initialText: 'Defekt',
+      ),
+    );
+
+    final text = ergebnis?.trim();
+    if (text == null || text.isEmpty) return null;
+
+    return text;
+  }
+
+  Future<void> _fotoOeffnen(
+    AnlagenKomponente komponente,
+    KomponentenFoto foto,
+  ) async {
+    final fotoId = foto.id;
+    if (fotoId == null) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => FotoVorschauDialog(
+        foto: foto,
+        onBeschreibungAendern: (beschreibung) => ref
+            .read(kundenProvider.notifier)
+            .fotoBeschreibungAendern(fotoId, beschreibung),
+        onLoeschen: () =>
+            ref.read(kundenProvider.notifier).fotoLoeschen(fotoId),
+      ),
+    );
   }
 
   Future<void> _komponenteHinzufuegen(Anlage anlage) async {
@@ -171,6 +268,28 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
     );
   }
 
+  Map<String, WartungsHistorieEintrag> _letztePruefungen(
+    List<WartungsHistorieEintrag> eintraege,
+  ) {
+    final ergebnis = <String, WartungsHistorieEintrag>{};
+
+    for (final eintrag in eintraege) {
+      final komponentenId = eintrag.komponenteId;
+      if (komponentenId == null) continue;
+
+      final vorhanden = ergebnis[komponentenId];
+      final neu = _zeitpunkt(eintrag);
+      final alt = vorhanden == null ? null : _zeitpunkt(vorhanden);
+
+      if (vorhanden == null ||
+          (neu != null && (alt == null || neu.isAfter(alt)))) {
+        ergebnis[komponentenId] = eintrag;
+      }
+    }
+
+    return ergebnis;
+  }
+
   @override
   Widget build(BuildContext context) {
     final wartung = _geladeneWartung();
@@ -189,23 +308,22 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
 
     final kontext = findeBereich(kunden, wartung.bereichId);
     final anlagen = kontext?.bereich.anlagen ?? const <Anlage>[];
-    final geprueft = <String>{
-      for (final eintrag
-          in pruefungenAsync.value ?? const <WartungsHistorieEintrag>[])
-        if (eintrag.komponenteId != null) eintrag.komponenteId!,
-    };
+    final letztePruefung = _letztePruefungen(
+      pruefungenAsync.value ?? const <WartungsHistorieEintrag>[],
+    );
     final alleKomponenten = [
       for (final anlage in anlagen) ...anlage.komponenten,
     ];
     final gesamt = alleKomponenten.length;
     final geprueftAnzahl = alleKomponenten
-        .where((k) => k.id != null && geprueft.contains(k.id))
+        .where((k) => k.id != null && letztePruefung.containsKey(k.id))
         .length;
     final vollstaendig = gesamt == 0 || geprueftAnzahl >= gesamt;
-    final darfBearbeiten =
+
+    final istZugewiesen =
         benutzer != null &&
-        (benutzer.istAdmin || benutzer.id == wartung.technikerId) &&
-        !wartung.istAbgeschlossen;
+        (benutzer.istAdmin || benutzer.id == wartung.technikerId);
+    final darfBearbeiten = istZugewiesen && !wartung.istAbgeschlossen;
 
     return Scaffold(
       appBar: AppBar(
@@ -287,10 +405,13 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
 
                         return _AnlageKarte(
                           anlage: anlage,
-                          geprueft: geprueft,
-                          darfBearbeiten: darfBearbeiten && !_busy,
+                          letztePruefung: letztePruefung,
+                          darfPruefen: darfBearbeiten && !_busy,
+                          darfFotos: istZugewiesen && !_busy,
                           onPruefen: _pruefen,
                           onKomponenteHinzufuegen: _komponenteHinzufuegen,
+                          onFotoHinzufuegen: _fotoHinzufuegen,
+                          onFotoOeffnen: _fotoOeffnen,
                         );
                       },
                     ),
@@ -305,22 +426,32 @@ class _WartungDetailsScreenState extends ConsumerState<WartungDetailsScreen> {
 class _AnlageKarte extends StatelessWidget {
   const _AnlageKarte({
     required this.anlage,
-    required this.geprueft,
-    required this.darfBearbeiten,
+    required this.letztePruefung,
+    required this.darfPruefen,
+    required this.darfFotos,
     required this.onPruefen,
     required this.onKomponenteHinzufuegen,
+    required this.onFotoHinzufuegen,
+    required this.onFotoOeffnen,
   });
 
   final Anlage anlage;
-  final Set<String> geprueft;
-  final bool darfBearbeiten;
+  final Map<String, WartungsHistorieEintrag> letztePruefung;
+  final bool darfPruefen;
+  final bool darfFotos;
   final void Function(AnlagenKomponente komponente) onPruefen;
   final void Function(Anlage anlage) onKomponenteHinzufuegen;
+  final void Function(AnlagenKomponente komponente) onFotoHinzufuegen;
+  final void Function(AnlagenKomponente komponente, KomponentenFoto foto)
+  onFotoOeffnen;
 
-  bool _istGeprueft(AnlagenKomponente komponente) {
+  WartungsHistorieEintrag? _pruefung(AnlagenKomponente komponente) {
     final id = komponente.id;
-    return id != null && geprueft.contains(id);
+    return id == null ? null : letztePruefung[id];
   }
+
+  bool _istGeprueft(AnlagenKomponente komponente) =>
+      _pruefung(komponente) != null;
 
   @override
   Widget build(BuildContext context) {
@@ -382,11 +513,14 @@ class _AnlageKarte extends StatelessWidget {
             for (final komponente in komponenten)
               _KomponenteZeile(
                 komponente: komponente,
-                geprueft: _istGeprueft(komponente),
-                darfBearbeiten: darfBearbeiten,
+                pruefung: _pruefung(komponente),
+                darfPruefen: darfPruefen,
+                darfFotos: darfFotos,
                 onPruefen: () => onPruefen(komponente),
+                onFotoHinzufuegen: () => onFotoHinzufuegen(komponente),
+                onFotoOeffnen: (foto) => onFotoOeffnen(komponente, foto),
               ),
-          if (darfBearbeiten)
+          if (darfPruefen)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Align(
@@ -407,39 +541,97 @@ class _AnlageKarte extends StatelessWidget {
 class _KomponenteZeile extends StatelessWidget {
   const _KomponenteZeile({
     required this.komponente,
-    required this.geprueft,
-    required this.darfBearbeiten,
+    required this.pruefung,
+    required this.darfPruefen,
+    required this.darfFotos,
     required this.onPruefen,
+    required this.onFotoHinzufuegen,
+    required this.onFotoOeffnen,
   });
 
   final AnlagenKomponente komponente;
-  final bool geprueft;
-  final bool darfBearbeiten;
+  final WartungsHistorieEintrag? pruefung;
+  final bool darfPruefen;
+  final bool darfFotos;
   final VoidCallback onPruefen;
+  final VoidCallback onFotoHinzufuegen;
+  final void Function(KomponentenFoto foto) onFotoOeffnen;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      dense: true,
-      leading: Icon(
-        geprueft ? Icons.check_circle : Icons.radio_button_unchecked,
-        color: geprueft ? Colors.green : Colors.grey,
-      ),
-      title: Text('${komponente.name} • ${komponente.nummer}'),
-      subtitle: Text('Stückzahl: ${komponente.stueckzahl}'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          StatusAnzeige(status: komponente.status),
-          if (darfBearbeiten) ...[
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: onPruefen,
-              child: Text(geprueft ? 'Erneut prüfen' : 'Prüfen'),
+    final aktuell = pruefung;
+    final geprueft = aktuell != null;
+    final bemerkung = aktuell?.bemerkung.trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          dense: true,
+          leading: Icon(
+            geprueft ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: geprueft ? Colors.green : Colors.grey,
+          ),
+          title: Text('${komponente.name} • ${komponente.nummer}'),
+          subtitle: Text('Stückzahl: ${komponente.stueckzahl}'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StatusAnzeige(status: komponente.status),
+              if (darfPruefen) ...[
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: onPruefen,
+                  child: Text(geprueft ? 'Erneut prüfen' : 'Prüfen'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (aktuell != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(56, 0, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Geprüft am ${formatiereZeitpunkt(_zeitpunkt(aktuell))}'
+                  ' · ${komponentenStatusLabel(aktuell.neuerStatus)}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                if (bemerkung.isNotEmpty)
+                  Text(
+                    '„$bemerkung“',
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+        if (komponente.fotos.isNotEmpty || darfFotos)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(56, 0, 14, 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final foto in komponente.fotos)
+                  ActionChip(
+                    avatar: const Icon(Icons.image_outlined, size: 18),
+                    label: Text(
+                      foto.beschreibung.isEmpty ? 'Foto' : foto.beschreibung,
+                    ),
+                    onPressed: () => onFotoOeffnen(foto),
+                  ),
+                if (darfFotos)
+                  ActionChip(
+                    avatar: const Icon(Icons.add_a_photo_outlined, size: 18),
+                    label: const Text('Foto'),
+                    onPressed: onFotoHinzufuegen,
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
