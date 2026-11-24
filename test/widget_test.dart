@@ -77,6 +77,35 @@ void main() {
     expect(find.text('WARTUNGSMANAGEMENT'), findsOneWidget);
   });
 
+  testWidgets('nutzt deutsche Material-Lokalisierung', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          tokenStoreProvider.overrideWithValue(InMemoryTokenStore()),
+          serverUrlStoreProvider.overrideWithValue(InMemoryServerUrlStore()),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(Scaffold).first);
+
+    expect(Localizations.localeOf(context).languageCode, 'de');
+    expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Abbrechen');
+  });
+
   testWidgets('bleibt bei fehlgeschlagener Anmeldung auf dem Login', (
     tester,
   ) async {
@@ -812,7 +841,7 @@ void main() {
     expect(find.byTooltip('PDF speichern'), findsOneWidget);
     expect(find.byTooltip('Als PDF teilen'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Bericht löschen'));
