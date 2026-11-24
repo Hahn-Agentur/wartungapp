@@ -1,18 +1,35 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
 import '../core/format.dart';
 import '../models/bericht.dart';
 import '../models/komponenten_foto.dart';
+import '../services/bericht_pdf_service.dart';
 import '../widgets/bericht_foto_kachel.dart';
 import '../widgets/bericht_plan.dart';
 import '../widgets/foto_vorschau_dialog.dart';
 import '../widgets/status_anzeige.dart';
 import '../widgets/status_zaehler.dart';
 
-class BerichtScreen extends StatelessWidget {
+class BerichtScreen extends StatefulWidget {
   const BerichtScreen({super.key, required this.bericht});
 
   final Bericht bericht;
+
+  @override
+  State<BerichtScreen> createState() => _BerichtScreenState();
+}
+
+class _BerichtScreenState extends State<BerichtScreen> {
+  final _planKey = GlobalKey();
+  bool _arbeitet = false;
+
+  Bericht get bericht => widget.bericht;
 
   String get _zeitraum {
     final von = bericht.zeitraumVon;
@@ -27,10 +44,112 @@ class BerichtScreen extends StatelessWidget {
     return 'bis ${formatiereZeitpunkt(bis)}';
   }
 
+  Future<Uint8List?> _planBild() async {
+    final objekt = _planKey.currentContext?.findRenderObject();
+
+    if (objekt is! RenderRepaintBoundary) return null;
+
+    final bild = await objekt.toImage(pixelRatio: 4);
+    final bytes = await bild.toByteData(format: ui.ImageByteFormat.png);
+
+    return bytes?.buffer.asUint8List();
+  }
+
+  Future<Uint8List> _pdfBytes() async {
+    final planBild = await _planBild();
+
+    return const BerichtPdfService().erstelle(bericht, planBild: planBild);
+  }
+
+  void _fehlerZeigen(Object fehler) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('PDF konnte nicht erstellt werden: $fehler'),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  Future<void> _pdfTeilen() async {
+    if (_arbeitet) return;
+
+    setState(() => _arbeitet = true);
+
+    try {
+      final bytes = await _pdfBytes();
+
+      if (!mounted) return;
+
+      await Printing.sharePdf(bytes: bytes, filename: 'wartungsbericht.pdf');
+    } catch (fehler) {
+      if (!mounted) return;
+      _fehlerZeigen(fehler);
+    } finally {
+      if (mounted) setState(() => _arbeitet = false);
+    }
+  }
+
+  Future<void> _pdfSpeichern() async {
+    if (_arbeitet) return;
+
+    setState(() => _arbeitet = true);
+
+    try {
+      final bytes = await _pdfBytes();
+      final pfad = await FileSaver.instance.saveAs(
+        name: 'wartungsbericht',
+        bytes: bytes,
+        fileExtension: 'pdf',
+        mimeType: MimeType.pdf,
+        dialogTitle: 'PDF speichern',
+        initialDirectory: '/storage/emulated/0/Download',
+      );
+
+      if (!mounted || pfad == null) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PDF gespeichert: $pfad'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (fehler) {
+      if (!mounted) return;
+      _fehlerZeigen(fehler);
+    } finally {
+      if (mounted) setState(() => _arbeitet = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Wartungsbericht')),
+      appBar: AppBar(
+        title: const Text('Wartungsbericht'),
+        actions: [
+          if (_arbeitet)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'PDF speichern',
+              onPressed: _pdfSpeichern,
+              icon: const Icon(Icons.save_alt),
+            ),
+            IconButton(
+              tooltip: 'Als PDF teilen',
+              onPressed: _pdfTeilen,
+              icon: const Icon(Icons.picture_as_pdf),
+            ),
+          ],
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
@@ -85,10 +204,13 @@ class BerichtScreen extends StatelessWidget {
                       child: Text('Kein Anlagenplan vorhanden.'),
                     )
                   else
-                    BerichtPlan(
-                      breite: bericht.planBreite,
-                      hoehe: bericht.planHoehe,
-                      elemente: bericht.planElemente,
+                    RepaintBoundary(
+                      key: _planKey,
+                      child: BerichtPlan(
+                        breite: bericht.planBreite,
+                        hoehe: bericht.planHoehe,
+                        elemente: bericht.planElemente,
+                      ),
                     ),
                   const SizedBox(height: 28),
                   const _Abschnitt(titel: 'Anlagen'),
@@ -148,7 +270,7 @@ class _AnlagenListe extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${anlage.nummer} – ${anlage.name}',
+                    '${anlage.nummer} - ${anlage.name}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -178,7 +300,7 @@ class _AnlageDetails extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${anlage.nummer} – ${anlage.name}',
+            '${anlage.nummer} - ${anlage.name}',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
@@ -209,7 +331,7 @@ class _KomponenteZeile extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${komponente.nummer} – ${komponente.name} '
+                  '${komponente.nummer} - ${komponente.name} '
                   '(Stückzahl: ${komponente.stueckzahl})',
                 ),
               ),

@@ -799,7 +799,7 @@ void main() {
 
     expect(find.text('Bericht erstellt.'), findsOneWidget);
     expect(
-      find.textContaining('Muster Industrie GmbH – Produktion'),
+      find.textContaining('Muster Industrie GmbH - Produktion'),
       findsOneWidget,
     );
 
@@ -809,6 +809,8 @@ void main() {
     expect(find.text('Wartungsbericht'), findsWidgets);
     expect(find.textContaining('A-100'), findsWidgets);
     expect(find.text('1 OK'), findsOneWidget);
+    expect(find.byTooltip('PDF speichern'), findsOneWidget);
+    expect(find.byTooltip('Als PDF teilen'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();

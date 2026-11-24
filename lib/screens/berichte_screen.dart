@@ -96,7 +96,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Bericht löschen?'),
         content: Text(
-          'Möchtest du den Bericht "${bericht.kundeName} – '
+          'Möchtest du den Bericht "${bericht.kundeName} - '
           '${bericht.bereichName}" wirklich löschen?',
         ),
         actions: [
@@ -308,7 +308,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
                           child: Icon(Icons.description),
                         ),
                         title: Text(
-                          '${bericht.kundeName} – ${bericht.bereichName}',
+                          '${bericht.kundeName} - ${bericht.bereichName}',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
