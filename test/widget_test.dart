@@ -20,6 +20,7 @@ import 'package:wartungs_app/providers/komponenten_foto_provider.dart';
 import 'package:wartungs_app/providers/server_provider.dart';
 import 'package:wartungs_app/screens/anlagen_screen.dart';
 import 'package:wartungs_app/screens/berichte_screen.dart';
+import 'package:wartungs_app/screens/dashboard_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
 import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
@@ -215,10 +216,65 @@ void main() {
     expect(find.text('WARTUNGSMANAGEMENT'), findsOneWidget);
     expect(find.text('Dashboard'), findsWidgets);
     expect(
-      find.text('Übersicht aller Kunden und Wartungsaktivitäten'),
+      find.text('Überblick über Kunden, Anlagen und Wartungen'),
       findsOneWidget,
     );
     expect(find.text('Test Admin'), findsOneWidget);
+  });
+
+  testWidgets('Dashboard-Kacheln wechseln zu Kunden und Wartungen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Infotafel'), findsOneWidget);
+
+    int? gewaehlterTab() => tester
+        .widget<NavigationRail>(find.byType(NavigationRail))
+        .selectedIndex;
+
+    expect(gewaehlterTab(), 0);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DashboardScreen),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(gewaehlterTab(), 1);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Dashboard'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(gewaehlterTab(), 0);
+
+    await tester.tap(find.text('Geplante Wartungen'));
+    await tester.pumpAndSettle();
+    expect(gewaehlterTab(), 3);
   });
 
   testWidgets('navigiert per ID vom Kunden bis zur Anlage', (tester) async {

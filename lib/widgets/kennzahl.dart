@@ -7,6 +7,7 @@ class Kennzahl extends StatelessWidget {
     required this.wert,
     required this.icon,
     required this.farbe,
+    this.onTap,
   });
 
   final String titel;
@@ -14,25 +15,38 @@ class Kennzahl extends StatelessWidget {
   final IconData icon;
   final Color farbe;
 
+  /// Wenn gesetzt, ist die Kachel anklickbar (z. B. Sprung zu einem Tab).
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final inhalt = Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: farbe, size: 32),
+              const Spacer(),
+              if (onTap != null)
+                const Icon(Icons.chevron_right, color: Colors.grey),
+            ],
+          ),
+          Text(
+            wert,
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+          ),
+          Text(titel, style: const TextStyle(fontSize: 16)),
+        ],
+      ),
+    );
+
     return Card(
       elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(icon, color: farbe, size: 32),
-            Text(
-              wert,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-            ),
-            Text(titel, style: const TextStyle(fontSize: 16)),
-          ],
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? inhalt : InkWell(onTap: onTap, child: inhalt),
     );
   }
 }

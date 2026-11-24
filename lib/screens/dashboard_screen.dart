@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/komponenten_status.dart';
-import '../models/kunde.dart';
+import '../models/statistik.dart';
+import '../models/wartung.dart';
 import '../providers/kunden_provider.dart';
+import '../providers/navigation_provider.dart';
+import '../providers/statistik_provider.dart';
+import '../providers/wartungen_provider.dart';
 import '../widgets/kennzahl.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -12,127 +15,181 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kundenAsync = ref.watch(kundenProvider);
+    final wartungenAsync = ref.watch(wartungenProvider);
+    final statistikAsync = ref.watch(statistikProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Dashboard',
-          style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Übersicht aller Kunden und Wartungsaktivitäten',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
-        ),
-        const SizedBox(height: 28),
-        Expanded(
-          child: kundenAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (fehler, _) => _Fehler(
-              fehler: fehler,
-              erneutVersuchen: () =>
-                  ref.read(kundenProvider.notifier).aktualisieren(),
-            ),
-            data: (kunden) => _Kennzahlen(kunden: kunden),
-          ),
-        ),
-      ],
-    );
-  }
-}
+    final kundenAnzahl = kundenAsync.value?.length;
+    final geplanteWartungen = wartungenAsync.value
+        ?.where((wartung) => wartung.status == WartungStatus.geplant)
+        .length;
 
-class _Kennzahlen extends StatelessWidget {
-  const _Kennzahlen({required this.kunden});
-
-  final List<Kunde> kunden;
-
-  @override
-  Widget build(BuildContext context) {
-    var anlagenAnzahl = 0;
-    var inOrdnung = 0;
-    var stoerungen = 0;
-
-    for (final kunde in kunden) {
-      for (final bereich in kunde.bereiche) {
-        for (final anlage in bereich.anlagen) {
-          anlagenAnzahl++;
-
-          final status = anlage.gesamtStatusOderNull;
-          if (status == null) continue;
-
-          switch (status) {
-            case KomponentenStatus.inOrdnung:
-              inOrdnung++;
-            case KomponentenStatus.nichtInOrdnung:
-              stoerungen++;
-            case KomponentenStatus.inBeobachtung:
-              break;
-          }
-        }
-      }
-    }
-
-    return GridView.count(
-      crossAxisCount: 4,
-      crossAxisSpacing: 18,
-      mainAxisSpacing: 18,
-      childAspectRatio: 1.6,
-      children: [
-        Kennzahl(
-          titel: 'Kunden',
-          wert: kunden.length.toString(),
-          icon: Icons.business,
-          farbe: Colors.blue,
-        ),
-        Kennzahl(
-          titel: 'Anlagen',
-          wert: anlagenAnzahl.toString(),
-          icon: Icons.precision_manufacturing,
-          farbe: Colors.indigo,
-        ),
-        Kennzahl(
-          titel: 'In Ordnung',
-          wert: inOrdnung.toString(),
-          icon: Icons.check_circle,
-          farbe: Colors.green,
-        ),
-        Kennzahl(
-          titel: 'Störungen',
-          wert: stoerungen.toString(),
-          icon: Icons.warning,
-          farbe: Colors.red,
-        ),
-      ],
-    );
-  }
-}
-
-class _Fehler extends StatelessWidget {
-  const _Fehler({required this.fehler, required this.erneutVersuchen});
-
-  final Object fehler;
-  final VoidCallback erneutVersuchen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
+    return SingleChildScrollView(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.cloud_off, size: 48, color: Colors.red),
-          const SizedBox(height: 12),
           const Text(
-            'Daten konnten nicht geladen werden.',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            'Dashboard',
+            style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 6),
-          Text('$fehler', textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: erneutVersuchen,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Erneut versuchen'),
+          const SizedBox(height: 8),
+          const Text(
+            'Überblick über Kunden, Anlagen und Wartungen',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
+          ),
+          const SizedBox(height: 28),
+          Wrap(
+            spacing: 18,
+            runSpacing: 18,
+            children: [
+              SizedBox(
+                width: 300,
+                height: 180,
+                child: Kennzahl(
+                  titel: 'Kunden',
+                  wert: kundenAnzahl?.toString() ?? '…',
+                  icon: Icons.business,
+                  farbe: Colors.blue,
+                  onTap: () => ref
+                      .read(hauptTabProvider.notifier)
+                      .setze(HauptTab.kunden),
+                ),
+              ),
+              SizedBox(
+                width: 300,
+                height: 180,
+                child: Kennzahl(
+                  titel: 'Geplante Wartungen',
+                  wert: geplanteWartungen?.toString() ?? '…',
+                  icon: Icons.event_available,
+                  farbe: Colors.indigo,
+                  onTap: () => ref
+                      .read(hauptTabProvider.notifier)
+                      .setze(HauptTab.wartungen),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          _Infotafel(statistikAsync: statistikAsync),
+        ],
+      ),
+    );
+  }
+}
+
+class _Infotafel extends StatelessWidget {
+  const _Infotafel({required this.statistikAsync});
+
+  final AsyncValue<Statistik> statistikAsync;
+
+  String _wert(int? wert) {
+    if (statistikAsync.hasError) return '–';
+    return wert?.toString() ?? '…';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statistik = statistikAsync.value;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.info_outline, size: 22),
+                SizedBox(width: 8),
+                Text(
+                  'Infotafel',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 18,
+              runSpacing: 18,
+              children: [
+                _InfoEintrag(
+                  icon: Icons.precision_manufacturing,
+                  farbe: Colors.indigo,
+                  wert: _wert(statistik?.anlagenGesamt),
+                  label: 'Anlagenbestand',
+                  hinweis: 'Stück insgesamt',
+                ),
+                _InfoEintrag(
+                  icon: Icons.warning_amber_rounded,
+                  farbe: Colors.red,
+                  wert: _wert(statistik?.anlagenMitStoerungen),
+                  label: 'Anlagen mit Störungen',
+                  hinweis: 'warten auf Service',
+                ),
+                _InfoEintrag(
+                  icon: Icons.engineering,
+                  farbe: Colors.blue,
+                  wert: _wert(statistik?.technikerGesamt),
+                  label: 'Techniker',
+                  hinweis: 'registriert',
+                ),
+                _InfoEintrag(
+                  icon: Icons.checklist,
+                  farbe: Colors.green,
+                  wert: _wert(statistik?.komponentenGesamt),
+                  label: 'Komponenten',
+                  hinweis: 'insgesamt',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoEintrag extends StatelessWidget {
+  const _InfoEintrag({
+    required this.icon,
+    required this.farbe,
+    required this.wert,
+    required this.label,
+    required this.hinweis,
+  });
+
+  final IconData icon;
+  final Color farbe;
+  final String wert;
+  final String label;
+  final String hinweis;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 220,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: farbe, size: 26),
+              const SizedBox(width: 10),
+              Text(
+                wert,
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: farbe,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            hinweis,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
       ),

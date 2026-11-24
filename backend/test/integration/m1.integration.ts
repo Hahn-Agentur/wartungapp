@@ -825,3 +825,42 @@ describe('Wartungsplaner', () => {
     expect(antwort.status).toBe(403);
   });
 });
+
+describe('Statistik', () => {
+  it('liefert Unternehmens-Kennzahlen', async () => {
+    const antwort = await request(app)
+      .get('/api/statistik')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(200);
+
+    for (const feld of [
+      'kundenGesamt',
+      'anlagenGesamt',
+      'anlagenMitStoerungen',
+      'technikerGesamt',
+      'komponentenGesamt',
+    ]) {
+      expect(typeof antwort.body[feld]).toBe('number');
+      expect(antwort.body[feld]).toBeGreaterThanOrEqual(0);
+    }
+
+    const anlagen = await db.query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM app.anlagen WHERE geloescht_am IS NULL',
+    );
+    expect(antwort.body.anlagenGesamt).toBe(Number(anlagen.rows[0]!.n));
+
+    const komponenten = await db.query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM app.komponenten WHERE geloescht_am IS NULL',
+    );
+    expect(antwort.body.komponentenGesamt).toBe(
+      Number(komponenten.rows[0]!.n),
+    );
+  });
+
+  it('verweigert Anfragen ohne Token', async () => {
+    const antwort = await request(app).get('/api/statistik');
+
+    expect(antwort.status).toBe(401);
+  });
+});

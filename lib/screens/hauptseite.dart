@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
+import '../providers/navigation_provider.dart';
 import '../services/api_client.dart';
 import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
@@ -12,64 +13,82 @@ import 'kunden_screen.dart';
 import 'vorlagen_screen.dart';
 import 'wartungen_screen.dart';
 
-class Hauptseite extends ConsumerStatefulWidget {
+class Hauptseite extends ConsumerWidget {
   const Hauptseite({super.key});
 
-  @override
-  ConsumerState<Hauptseite> createState() => _HauptseiteState();
-}
-
-class _HauptseiteState extends ConsumerState<Hauptseite> {
-  int _selectedIndex = 0;
-
   static const _tabs = <_Tab>[
-    _Tab(titel: 'Dashboard', symbol: Icons.dashboard, seite: DashboardScreen()),
-    _Tab(titel: 'Kunden', symbol: Icons.business, seite: KundenScreen()),
+    _Tab(
+      titel: 'Dashboard',
+      symbol: Icons.dashboard,
+      id: HauptTab.dashboard,
+      seite: DashboardScreen(),
+    ),
+    _Tab(
+      titel: 'Kunden',
+      symbol: Icons.business,
+      id: HauptTab.kunden,
+      seite: KundenScreen(),
+    ),
     _Tab(
       titel: 'Anlagen',
       symbol: Icons.precision_manufacturing,
+      id: HauptTab.anlagen,
       seite: AnlagenScreen(),
     ),
-    _Tab(titel: 'Wartungen', symbol: Icons.build, seite: WartungenScreen()),
-    _Tab(titel: 'Berichte', symbol: Icons.assessment, seite: BerichteScreen()),
+    _Tab(
+      titel: 'Wartungen',
+      symbol: Icons.build,
+      id: HauptTab.wartungen,
+      seite: WartungenScreen(),
+    ),
+    _Tab(
+      titel: 'Berichte',
+      symbol: Icons.assessment,
+      id: HauptTab.berichte,
+      seite: BerichteScreen(),
+    ),
     _Tab(
       titel: 'Vorlagen',
       symbol: Icons.dashboard_customize,
+      id: HauptTab.vorlagen,
       seite: VorlagenScreen(),
       nurAdmin: true,
     ),
     _Tab(
       titel: 'Benutzer',
       symbol: Icons.manage_accounts,
+      id: HauptTab.benutzer,
       seite: BenutzerScreen(),
       nurAdmin: true,
     ),
     _Tab(
       titel: 'Einstellungen',
       symbol: Icons.settings,
+      id: HauptTab.einstellungen,
       seite: _Platzhalter(titel: 'Einstellungen'),
     ),
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final istAdmin = ref.watch(aktuellerBenutzerProvider)?.istAdmin ?? false;
     final tabs = [
       for (final tab in _tabs)
         if (!tab.nurAdmin || istAdmin) tab,
     ];
-    final index = _selectedIndex < tabs.length
-        ? _selectedIndex
-        : tabs.length - 1;
+    final ausgewaehlt = ref.watch(hauptTabProvider);
+    final index = tabs.indexWhere((tab) => tab.id == ausgewaehlt);
+    // Falls der Tab für die Rolle unsichtbar ist (z. B. Admin-Tab beim
+    // Techniker), auf das Dashboard zurückfallen.
+    final sicherIndex = index >= 0 ? index : 0;
 
     return Scaffold(
       body: Row(
         children: [
           NavigationRail(
-            selectedIndex: index,
-            onDestinationSelected: (neuerIndex) {
-              setState(() => _selectedIndex = neuerIndex);
-            },
+            selectedIndex: sicherIndex,
+            onDestinationSelected: (neuerIndex) =>
+                ref.read(hauptTabProvider.notifier).setze(tabs[neuerIndex].id),
             labelType: NavigationRailLabelType.all,
             minWidth: 90,
             backgroundColor: Colors.white,
@@ -92,7 +111,7 @@ class _HauptseiteState extends ConsumerState<Hauptseite> {
                     // IndexedStack erhält den State aller Seiten beim
                     // Tab-Wechsel (z. B. neu angelegte Kunden).
                     child: IndexedStack(
-                      index: index,
+                      index: sicherIndex,
                       children: [for (final tab in tabs) tab.seite],
                     ),
                   ),
@@ -110,12 +129,14 @@ class _Tab {
   const _Tab({
     required this.titel,
     required this.symbol,
+    required this.id,
     required this.seite,
     this.nurAdmin = false,
   });
 
   final String titel;
   final IconData symbol;
+  final HauptTab id;
   final Widget seite;
   final bool nurAdmin;
 }

@@ -8,6 +8,7 @@ import { errorHandler, notFound } from './middleware.js';
 import { erzeugeAuthRouter } from '../modules/auth.js';
 import { erzeugeMaintenanceRouter } from '../modules/maintenance.js';
 import { erzeugeMasterDataRouter } from '../modules/master-data.js';
+import { erzeugeStatistikRouter } from '../modules/statistik.js';
 import { erzeugeSyncRouter } from '../modules/sync.js';
 import { erzeugeWartungenRouter } from '../modules/wartungen.js';
 
@@ -37,6 +38,7 @@ export function createApp({ db }: AppOptions): express.Express {
   app.use(erzeugeMasterDataRouter(db, auth));
   app.use(erzeugeMaintenanceRouter(db, auth));
   app.use(erzeugeWartungenRouter(db, auth));
+  app.use(erzeugeStatistikRouter(db, auth));
   app.use(erzeugeSyncRouter(db, auth));
 
   app.use(notFound);

@@ -142,6 +142,21 @@ class FakeApiClient extends ApiClient {
   Future<Map<String, dynamic>> snapshot() async => _snapshot;
 
   @override
+  Future<Map<String, dynamic>> getJson(String pfad) async {
+    if (pfad == '/api/statistik') {
+      return const {
+        'kundenGesamt': 2,
+        'anlagenGesamt': 2,
+        'anlagenMitStoerungen': 1,
+        'technikerGesamt': 1,
+        'komponentenGesamt': 2,
+      };
+    }
+
+    return super.getJson(pfad);
+  }
+
+  @override
   Future<Uint8List> getBytes(String pfad) async {
     _zaehler++;
     return Uint8List.fromList(const [1, 2, 3, 4]);
