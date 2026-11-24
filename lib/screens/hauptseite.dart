@@ -12,7 +12,7 @@ import 'benutzer_screen.dart';
 import 'dashboard_screen.dart';
 import 'einstellungen_screen.dart';
 import 'kunden_screen.dart';
-import 'vorlagen_screen.dart';
+import 'vorlagen_uebersicht_screen.dart';
 import 'wartungen_screen.dart';
 
 class Hauptseite extends ConsumerWidget {
@@ -53,7 +53,7 @@ class Hauptseite extends ConsumerWidget {
       titel: 'Vorlagen',
       symbol: Icons.dashboard_customize,
       id: HauptTab.vorlagen,
-      seite: VorlagenScreen(),
+      seite: VorlagenUebersichtScreen(),
       nurAdmin: true,
     ),
     _Tab(

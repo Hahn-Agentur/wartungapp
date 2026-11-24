@@ -2,7 +2,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/anlage.dart';
-import '../../providers/plan_symbole_provider.dart';
+import '../../models/anlagentyp.dart';
+import '../../providers/anlagentypen_provider.dart';
+
+/// Ergebnis des [AnlageDialog]: die Anlage plus optionale Angaben, ob die
+/// Standardkomponenten eines Anlagentyps übernommen werden sollen.
+class AnlageDialogErgebnis {
+  const AnlageDialogErgebnis({
+    required this.anlage,
+    this.anlagentypId,
+    this.komponentenUebernehmen = false,
+  });
+
+  final Anlage anlage;
+  final String? anlagentypId;
+  final bool komponentenUebernehmen;
+}
 
 class AnlageDialog extends ConsumerStatefulWidget {
   const AnlageDialog({super.key, this.anlage});
@@ -19,6 +34,7 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
   late final TextEditingController _beschreibungController;
 
   String? _typ;
+  bool _komponentenUebernehmen = false;
 
   @override
   void initState() {
@@ -42,6 +58,13 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
     super.dispose();
   }
 
+  Anlagentyp? _gewaehlterTyp(List<Anlagentyp> typen) {
+    for (final typ in typen) {
+      if (typ.name == _typ) return typ;
+    }
+    return null;
+  }
+
   void _speichern() {
     if (_nameController.text.trim().isEmpty ||
         _nummerController.text.trim().isEmpty) {
@@ -53,61 +76,58 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
       return;
     }
 
+    final typen = ref.read(anlagentypenProvider).value ?? const [];
+    final gewaehlt = _gewaehlterTyp(typen);
+    final uebernehmen =
+        widget.anlage == null &&
+        _komponentenUebernehmen &&
+        gewaehlt != null &&
+        gewaehlt.komponenten.isNotEmpty;
+
     Navigator.of(context).pop(
-      Anlage(
-        name: _nameController.text.trim(),
-        nummer: _nummerController.text.trim(),
-        typ: _typ ?? '',
-        beschreibung: _beschreibungController.text.trim(),
+      AnlageDialogErgebnis(
+        anlage: Anlage(
+          name: _nameController.text.trim(),
+          nummer: _nummerController.text.trim(),
+          typ: _typ ?? '',
+          beschreibung: _beschreibungController.text.trim(),
+        ),
+        anlagentypId: uebernehmen ? gewaehlt.id : null,
+        komponentenUebernehmen: uebernehmen,
       ),
     );
   }
 
   Widget _anlagentypFeld() {
-    final symboleAsync = ref.watch(planSymboleProvider);
+    final typenAsync = ref.watch(anlagentypenProvider);
 
-    if (symboleAsync.isLoading) {
+    if (typenAsync.isLoading) {
       return const Padding(
         padding: EdgeInsets.only(bottom: 12),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: 'Anlagentyp',
-            border: OutlineInputBorder(),
-          ),
-          child: LinearProgressIndicator(),
-        ),
+        child: LinearProgressIndicator(),
       );
     }
 
-    if (symboleAsync.hasError) {
+    if (typenAsync.hasError) {
       return const Padding(
         padding: EdgeInsets.only(bottom: 12),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: 'Anlagentyp',
-            border: OutlineInputBorder(),
-            hintText: 'Vorlagen konnten nicht geladen werden.',
-          ),
-          child: SizedBox.shrink(),
-        ),
+        child: Text('Anlagentypen konnten nicht geladen werden.'),
       );
     }
 
-    final symbole = symboleAsync.value ?? const [];
-    final typen = <String>{
-      for (final symbol in symbole)
-        if ((symbol.empfohlenerAnlagentyp ?? symbol.name).trim().isNotEmpty)
-          (symbol.empfohlenerAnlagentyp ?? symbol.name).trim(),
+    final typen = typenAsync.value ?? const [];
+    final namen = <String>{
+      for (final typ in typen)
+        if (typ.name.trim().isNotEmpty) typ.name.trim(),
       if ((_typ ?? '').trim().isNotEmpty) _typ!.trim(),
     }.toList()..sort();
 
-    if (typen.isEmpty) {
+    if (namen.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: 'Anlagentyp',
-            border: OutlineInputBorder(),
             hintText: 'Bitte zuerst unter Vorlagen einen Anlagentyp anlegen.',
           ),
           child: SizedBox.shrink(),
@@ -115,28 +135,49 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
       );
     }
 
-    final ausgewaehlt = typen.contains(_typ) ? _typ : null;
+    final ausgewaehlt = namen.contains(_typ) ? _typ : null;
+    final gewaehlt = _gewaehlterTyp(typen);
+    final hatKomponenten = gewaehlt != null && gewaehlt.komponenten.isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Anlagentyp',
-          border: OutlineInputBorder(),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: ausgewaehlt,
-            hint: const Text('Anlagentyp wählen'),
-            isExpanded: true,
-            items: [
-              for (final typ in typen)
-                DropdownMenuItem(value: typ, child: Text(typ)),
-            ],
-            onChanged: (wert) => setState(() => _typ = wert),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: InputDecorator(
+            decoration: const InputDecoration(labelText: 'Anlagentyp'),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: ausgewaehlt,
+                hint: const Text('Anlagentyp wählen'),
+                isExpanded: true,
+                items: [
+                  for (final name in namen)
+                    DropdownMenuItem(value: name, child: Text(name)),
+                ],
+                onChanged: (wert) => setState(() {
+                  _typ = wert;
+                  _komponentenUebernehmen = false;
+                }),
+              ),
+            ),
           ),
         ),
-      ),
+        if (widget.anlage == null && hatKomponenten)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Komponenten aus Anlagentyp übernehmen'),
+              subtitle: Text(
+                '${gewaehlt.komponenten.length} Standardkomponente(n) '
+                'anlegen (Nummern bleiben leer)',
+              ),
+              value: _komponentenUebernehmen,
+              onChanged: (wert) =>
+                  setState(() => _komponentenUebernehmen = wert),
+            ),
+          ),
+      ],
     );
   }
 
@@ -145,10 +186,7 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: controller,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
+        decoration: InputDecoration(labelText: label),
       ),
     );
   }
@@ -160,7 +198,7 @@ class _AnlageDialogState extends ConsumerState<AnlageDialog> {
         widget.anlage == null ? 'Neue Anlage anlegen' : 'Anlage bearbeiten',
       ),
       content: SizedBox(
-        width: 450,
+        width: 480,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

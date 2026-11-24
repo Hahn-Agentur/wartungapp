@@ -444,7 +444,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   // ANLAGEN
   // ----------------------------------------------------------
 
-  Future<void> anlageHinzufuegen(String bereichId, Anlage anlage) async {
+  Future<Anlage> anlageHinzufuegen(String bereichId, Anlage anlage) async {
     final eintrag = _bereichMitId(bereichId);
 
     final antwort = await _api.postJson(
@@ -460,6 +460,8 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
         anlagen: [...eintrag.bereich.anlagen, neueAnlage],
       ),
     );
+
+    return neueAnlage;
   }
 
   Future<void> anlageLoeschen(String anlagenId) async {

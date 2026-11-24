@@ -111,7 +111,7 @@ AnlagenKomponente komponenteAusApi(Map<String, dynamic> json) {
     id: _text(json['id']),
     anlagenId: _text(json['anlagenId']),
     name: _pflichtText(json['name'], 'name'),
-    nummer: _pflichtText(json['nummer'], 'nummer'),
+    nummer: _textOder(json['nummer'], ''),
     stueckzahl: _int(json['stueckzahl'], fallback: 1),
     beschreibung: _textOder(json['beschreibung'], ''),
     status: statusAusApi(_textOder(json['status'], 'inOrdnung')),

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/status_farben.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
+import '../models/anlagen_komponente.dart';
 import '../models/bereich.dart';
 import '../models/komponenten_status.dart';
+import '../providers/anlagentypen_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../services/api_client.dart';
@@ -33,17 +35,42 @@ class BereichDetailsScreen extends ConsumerWidget {
   }
 
   Future<void> _anlageHinzufuegen(BuildContext context, WidgetRef ref) async {
-    final neueAnlage = await showDialog<Anlage>(
+    final ergebnis = await showDialog<AnlageDialogErgebnis>(
       context: context,
       builder: (context) => const AnlageDialog(),
     );
 
-    if (!context.mounted || neueAnlage == null) return;
+    if (!context.mounted || ergebnis == null) return;
 
     try {
-      await ref
-          .read(kundenProvider.notifier)
-          .anlageHinzufuegen(bereichId, neueAnlage);
+      final notifier = ref.read(kundenProvider.notifier);
+      final neueAnlage = await notifier.anlageHinzufuegen(
+        bereichId,
+        ergebnis.anlage,
+      );
+
+      if (ergebnis.komponentenUebernehmen && ergebnis.anlagentypId != null) {
+        final anlagenId = neueAnlage.id;
+
+        if (anlagenId != null) {
+          final typen = ref.read(anlagentypenProvider).value ?? const [];
+          final typ = typen.where((t) => t.id == ergebnis.anlagentypId);
+
+          if (typ.isNotEmpty) {
+            for (final komponente in typ.first.komponenten) {
+              await notifier.komponenteHinzufuegen(
+                anlagenId,
+                AnlagenKomponente(
+                  name: komponente.name,
+                  nummer: komponente.nummer,
+                  stueckzahl: komponente.stueckzahl,
+                  beschreibung: komponente.beschreibung,
+                ),
+              );
+            }
+          }
+        }
+      }
     } catch (fehler) {
       if (context.mounted) _fehlerZeigen(context, fehler);
     }
@@ -106,17 +133,17 @@ class BereichDetailsScreen extends ConsumerWidget {
       return;
     }
 
-    final geaenderteAnlage = await showDialog<Anlage>(
+    final ergebnis = await showDialog<AnlageDialogErgebnis>(
       context: context,
       builder: (context) => AnlageDialog(anlage: anlage),
     );
 
-    if (!context.mounted || geaenderteAnlage == null) return;
+    if (!context.mounted || ergebnis == null) return;
 
     try {
       await ref
           .read(kundenProvider.notifier)
-          .anlageBearbeiten(anlagenId, geaenderteAnlage);
+          .anlageBearbeiten(anlagenId, ergebnis.anlage);
     } catch (fehler) {
       if (context.mounted) _fehlerZeigen(context, fehler);
     }

@@ -136,6 +136,38 @@ class FakeApiClient extends ApiClient {
     },
   ];
   final List<Map<String, dynamic>> _historie = [];
+  final List<Map<String, dynamic>> _anlagentypen = [
+    {
+      'id': 'anlagentyp-1',
+      'name': 'Rollenbahn',
+      'beschreibung': 'Fördertechnik',
+      'vorlageId': null,
+      'revision': 1,
+      'komponenten': [
+        {
+          'id': 'atk-1',
+          'name': 'Motor',
+          'nummer': '',
+          'stueckzahl': 1,
+          'beschreibung': '',
+        },
+        {
+          'id': 'atk-2',
+          'name': 'Antriebskette',
+          'nummer': '',
+          'stueckzahl': 2,
+          'beschreibung': '',
+        },
+        {
+          'id': 'atk-3',
+          'name': 'Transportrollen',
+          'nummer': '',
+          'stueckzahl': 12,
+          'beschreibung': '',
+        },
+      ],
+    },
+  ];
   int _zaehler = 0;
 
   @override
@@ -175,6 +207,12 @@ class FakeApiClient extends ApiClient {
     if (uri.path == '/api/wartungen') {
       return [
         for (final eintrag in _wartungen) Map<String, dynamic>.of(eintrag),
+      ];
+    }
+
+    if (uri.path == '/api/anlagentypen') {
+      return [
+        for (final eintrag in _anlagentypen) Map<String, dynamic>.of(eintrag),
       ];
     }
 
@@ -335,6 +373,18 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad == '/api/anlagentypen') {
+      _zaehler++;
+      final eintrag = {
+        'id': 'anlagentyp-neu-$_zaehler',
+        'revision': 1,
+        'vorlageId': null,
+        ...koerper,
+      };
+      _anlagentypen.add(eintrag);
+      return eintrag;
+    }
+
     if (pfad == '/api/wartungen') {
       _zaehler++;
       final eintrag = {
@@ -460,6 +510,19 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad.startsWith('/api/anlagentypen/')) {
+      final id = pfad.split('/').last;
+      final index = _anlagentypen.indexWhere((eintrag) => eintrag['id'] == id);
+
+      if (index < 0) {
+        throw const ApiException(404, 'Anlagentyp nicht gefunden');
+      }
+
+      final eintrag = <String, dynamic>{'revision': 2, ...koerper, 'id': id};
+      _anlagentypen[index] = eintrag;
+      return eintrag;
+    }
+
     if (pfad.startsWith('/api/wartungen/')) {
       final id = pfad.split('/').last;
       final index = _wartungen.indexWhere((eintrag) => eintrag['id'] == id);
@@ -525,6 +588,11 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<void> delete(String pfad, {Map<String, dynamic>? koerper}) async {
+    if (pfad.startsWith('/api/anlagentypen/')) {
+      final id = pfad.split('/').last;
+      _anlagentypen.removeWhere((eintrag) => eintrag['id'] == id);
+    }
+
     if (pfad.startsWith('/api/wartungen/')) {
       final id = pfad.split('/').last;
       _wartungen.removeWhere((eintrag) => eintrag['id'] == id);

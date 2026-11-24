@@ -106,7 +106,7 @@ const wartungenTeilSchema = wartungenBasis.partial();
 const komponentenSchema = z.object({
   anlagenId: z.string().uuid(),
   name: pflichtText,
-  nummer: pflichtText,
+  nummer: text.default(''),
   stueckzahl: z.number().int().min(1).default(1),
   beschreibung: text.default(''),
   status: status.default('inOrdnung'),

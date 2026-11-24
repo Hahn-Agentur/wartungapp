@@ -927,6 +927,114 @@ void main() {
     expect(app.themeMode, ThemeMode.dark);
   });
 
+  testWidgets('Admin öffnet Vorlagen und Anlagentypen', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Vorlagen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagenvorlagen'), findsOneWidget);
+    expect(find.text('Anlagentypen'), findsOneWidget);
+
+    await tester.tap(find.text('Anlagentypen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anlagentyp hinzufügen'), findsOneWidget);
+    expect(find.text('Rollenbahn'), findsOneWidget);
+  });
+
+  testWidgets('Anlage mit Standardkomponenten aus Anlagentyp anlegen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Anlage hinzufügen'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    final felder = find.descendant(
+      of: dialog,
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(felder.at(0), 'Testpresse');
+    await tester.enterText(felder.at(1), 'A-900');
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rollenbahn').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Komponenten aus Anlagentyp übernehmen'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Testpresse'), findsOneWidget);
+
+    await tester.tap(find.text('Testpresse'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Komponente hinzufügen'), findsOneWidget);
+    expect(find.textContaining('Motor'), findsWidgets);
+    expect(find.textContaining('Antriebskette'), findsWidgets);
+  });
+
   testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;

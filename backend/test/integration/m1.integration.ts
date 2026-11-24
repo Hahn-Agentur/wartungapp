@@ -864,3 +864,72 @@ describe('Statistik', () => {
     expect(antwort.status).toBe(401);
   });
 });
+
+describe('Anlagentypen', () => {
+  it('legt einen Anlagentyp mit Standardkomponenten an und bearbeitet ihn', async () => {
+    const erstellt = await request(app)
+      .post('/api/anlagentypen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Rollenbahn',
+        beschreibung: 'Fördertechnik',
+        komponenten: [
+          { name: 'Motor', stueckzahl: 1 },
+          { name: 'Antriebskette', stueckzahl: 2 },
+          { name: 'Transportrollen', stueckzahl: 12 },
+        ],
+      });
+
+    expect(erstellt.status).toBe(201);
+    expect(erstellt.body.komponenten).toHaveLength(3);
+    expect(erstellt.body.komponenten[0].name).toBe('Motor');
+    expect(erstellt.body.komponenten[0].nummer).toBe('');
+    const typId = erstellt.body.id as string;
+
+    const liste = await request(app)
+      .get('/api/anlagentypen')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(liste.status).toBe(200);
+    expect(
+      (liste.body as Array<{ id: string }>).some(
+        (eintrag) => eintrag.id === typId,
+      ),
+    ).toBe(true);
+
+    const geaendert = await request(app)
+      .patch(`/api/anlagentypen/${typId}`)
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Rollenbahn',
+        beschreibung: '',
+        komponenten: [{ name: 'Motor', stueckzahl: 1 }],
+      });
+
+    expect(geaendert.status).toBe(200);
+    expect(geaendert.body.komponenten).toHaveLength(1);
+
+    const verboten = await request(app)
+      .post('/api/anlagentypen')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ name: 'X', komponenten: [] });
+
+    expect(verboten.status).toBe(403);
+
+    const geloescht = await request(app)
+      .delete(`/api/anlagentypen/${typId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(geloescht.status).toBe(204);
+  });
+
+  it('erlaubt eine leere Komponentennummer beim Anlegen', async () => {
+    const antwort = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ anlagenId, name: 'Ohne Nummer', nummer: '' });
+
+    expect(antwort.status).toBe(201);
+    expect(antwort.body.nummer).toBe('');
+  });
+});
