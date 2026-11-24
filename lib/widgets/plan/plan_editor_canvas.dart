@@ -22,6 +22,7 @@ class PlanEditorCanvas extends StatefulWidget {
     required this.onElementDragStart,
     required this.onElementVerschoben,
     this.rasterAnzeigen = true,
+    this.ausrichten = true,
   });
 
   final Anlagenplan plan;
@@ -34,6 +35,9 @@ class PlanEditorCanvas extends StatefulWidget {
   final void Function(String lokalId, double x, double y) onElementVerschoben;
   final bool rasterAnzeigen;
 
+  /// Ob beim Ziehen an Hilfslinien ausgerichtet wird.
+  final bool ausrichten;
+
   @override
   State<PlanEditorCanvas> createState() => _PlanEditorCanvasState();
 }
@@ -42,6 +46,8 @@ class _PlanEditorCanvasState extends State<PlanEditorCanvas> {
   String? _dragLokalId;
   double? _dragX;
   double? _dragY;
+  double? _rohX;
+  double? _rohY;
   AusrichtungsReferenzen? _referenzen;
 
   List<double> _hilfslinienX = const [];
@@ -62,6 +68,8 @@ class _PlanEditorCanvasState extends State<PlanEditorCanvas> {
     _dragLokalId = lokalId;
     _dragX = element.x;
     _dragY = element.y;
+    _rohX = element.x;
+    _rohY = element.y;
     _referenzen = vorbereiten(
       andere: widget.elemente,
       plan: widget.plan,
@@ -76,16 +84,40 @@ class _PlanEditorCanvasState extends State<PlanEditorCanvas> {
     final element = _elementMitLokalId(lokalId);
     final referenzen = _referenzen;
 
-    if (element == null || referenzen == null) return;
-    if (_dragX == null || _dragY == null) return;
+    if (element == null) return;
+    if (_rohX == null || _rohY == null) return;
+
+    final rohX = _rohX! + dx;
+    final rohY = _rohY! + dy;
+
+    _rohX = rohX;
+    _rohY = rohY;
+
+    final maxX = (widget.plan.breite - element.breite)
+        .clamp(0.0, widget.plan.breite)
+        .toDouble();
+    final maxY = (widget.plan.hoehe - element.hoehe)
+        .clamp(0.0, widget.plan.hoehe)
+        .toDouble();
+
+    if (!widget.ausrichten || referenzen == null) {
+      setState(() {
+        _dragX = rohX.clamp(0.0, maxX).toDouble();
+        _dragY = rohY.clamp(0.0, maxY).toDouble();
+        _hilfslinienX = const [];
+        _hilfslinienY = const [];
+      });
+      return;
+    }
 
     final ausrichtung = mitAusrichtung(
       element: element,
-      neuesX: _dragX! + dx,
-      neuesY: _dragY! + dy,
+      neuesX: rohX,
+      neuesY: rohY,
       andere: widget.elemente,
       plan: widget.plan,
       referenzen: referenzen,
+      schwelle: 5,
     );
 
     setState(() {
@@ -103,6 +135,8 @@ class _PlanEditorCanvasState extends State<PlanEditorCanvas> {
     _dragLokalId = null;
     _dragX = null;
     _dragY = null;
+    _rohX = null;
+    _rohY = null;
     _referenzen = null;
 
     setState(() {
@@ -223,10 +257,10 @@ class PlanGuidesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final farbe = Colors.pinkAccent.withValues(alpha: 0.9);
+    final farbe = const Color(0xFF2563EB).withValues(alpha: 0.45);
     final strich = Paint()
       ..color = farbe
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 1.0;
 
     for (final x in hilfslinienX) {
       _gestrichelteLinie(

@@ -5,6 +5,7 @@ import '../core/status_farben.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/statistik_provider.dart';
 import '../services/api_client.dart';
 import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
@@ -160,6 +161,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
 
     setState(() => _laedt = true);
     final fehler = await ref.read(kundenProvider.notifier).aktualisieren();
+    ref.invalidate(statistikProvider);
 
     if (!mounted) return;
     setState(() => _laedt = false);

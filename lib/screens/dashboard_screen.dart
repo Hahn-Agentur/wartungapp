@@ -16,6 +16,13 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Beim Öffnen des Dashboard-Tabs die Statistik neu laden.
+    ref.listen(hauptTabProvider, (vorher, nachher) {
+      if (nachher == HauptTab.dashboard && vorher != nachher) {
+        ref.invalidate(statistikProvider);
+      }
+    });
+
     final kundenAsync = ref.watch(kundenProvider);
     final wartungenAsync = ref.watch(wartungenProvider);
     final statistikAsync = ref.watch(statistikProvider);

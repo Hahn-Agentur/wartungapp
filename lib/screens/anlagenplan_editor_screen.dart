@@ -48,6 +48,7 @@ class _AnlagenplanEditorScreenState
   bool _laedt = true;
   bool _speichert = false;
   bool _rasterAnzeigen = true;
+  bool _ausrichtenAn = true;
   bool _verlassenErlaubt = false;
   Object? _ladeFehler;
 
@@ -478,6 +479,14 @@ class _AnlagenplanEditorScreenState
                   setState(() => _rasterAnzeigen = !_rasterAnzeigen),
               icon: Icon(_rasterAnzeigen ? Icons.grid_on : Icons.grid_off),
             ),
+            IconButton(
+              tooltip: _ausrichtenAn
+                  ? 'Ausrichten ausschalten'
+                  : 'Ausrichten einschalten',
+              onPressed: () => setState(() => _ausrichtenAn = !_ausrichtenAn),
+              color: _ausrichtenAn ? null : Colors.grey,
+              icon: const Icon(Icons.straighten),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12, left: 8),
               child: FilledButton.icon(
@@ -614,6 +623,7 @@ class _AnlagenplanEditorScreenState
                                   anlagen: anlagen,
                                   ausgewaehltLokalId: _ausgewaehlt,
                                   rasterAnzeigen: _rasterAnzeigen,
+                                  ausrichten: _ausrichtenAn,
                                   onFlaecheTipp: _flaecheTipp,
                                   onElementAuswaehlen: _elementAuswaehlen,
                                   onElementDragStart: _dragStarten,
