@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/orientation.dart';
 import 'providers/auth_provider.dart';
 import 'screens/hauptseite.dart';
 import 'screens/login_screen.dart';
@@ -9,11 +9,9 @@ import 'screens/login_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Tablet-Anwendung im Querformat
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // App-Standard: freie Drehung. Einzelne Screens erzwingen bei Bedarf
+  // Querformat (siehe AppOrientation).
+  await AppOrientation.stelleStandardWiederHer();
 
   runApp(const ProviderScope(child: WartungsApp()));
 }

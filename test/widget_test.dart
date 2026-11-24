@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wartungs_app/core/database/app_database.dart';
+import 'package:wartungs_app/core/orientation.dart';
 import 'package:wartungs_app/core/database/database_provider.dart';
 import 'package:wartungs_app/main.dart';
 import 'package:wartungs_app/models/benutzer.dart';
@@ -104,6 +106,37 @@ void main() {
 
     expect(Localizations.localeOf(context).languageCode, 'de');
     expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Abbrechen');
+  });
+
+  testWidgets('AppOrientation steuert den Plattformkanal', (tester) async {
+    final aufrufe = <List<String>>[];
+
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          aufrufe.add((call.arguments as List).cast<String>());
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await AppOrientation.erzwingeQuerformat();
+    await AppOrientation.stelleStandardWiederHer();
+
+    expect(aufrufe, hasLength(2));
+    expect(aufrufe.first, hasLength(2));
+    expect(
+      aufrufe.first.every((wert) => wert.toLowerCase().contains('landscape')),
+      isTrue,
+    );
+    expect(aufrufe.last, hasLength(4));
   });
 
   testWidgets('bleibt bei fehlgeschlagener Anmeldung auf dem Login', (

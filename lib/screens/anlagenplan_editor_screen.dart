@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/orientation.dart';
 import '../core/plan/plan_transforms.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
@@ -52,7 +54,16 @@ class _AnlagenplanEditorScreenState
   @override
   void initState() {
     super.initState();
+    // Anlagenplan nur im Querformat bearbeiten (D2).
+    unawaited(AppOrientation.erzwingeQuerformat());
     WidgetsBinding.instance.addPostFrameCallback((_) => _laden());
+  }
+
+  @override
+  void dispose() {
+    // Beim Verlassen die freie Drehung wiederherstellen.
+    unawaited(AppOrientation.stelleStandardWiederHer());
+    super.dispose();
   }
 
   bool get _schmutzig => !_listenGleich(_elemente, _original);
