@@ -83,6 +83,7 @@ void main() {
         beschreibung: 'Defekt',
         mimeTyp: 'image/jpeg',
         aufgenommenAm: DateTime(2026, 1, 1),
+        clientFotoId: const Value('client-1'),
       ),
     );
 
@@ -90,17 +91,43 @@ void main() {
 
     expect(fotos, hasLength(1));
     expect(fotos.single.beschreibung, 'Defekt');
+    expect(fotos.single.clientFotoId, 'client-1');
 
     await datenbank.komponentenFotoAktualisieren(
       id,
       beschreibung: 'Defekt Antrieb',
     );
+    await datenbank.komponentenFotoServerIdSetzen(id, 'server-1');
 
     fotos = await datenbank.komponentenFotosLaden();
     expect(fotos.single.beschreibung, 'Defekt Antrieb');
+    expect(fotos.single.serverFotoId, 'server-1');
 
     await datenbank.komponentenFotoLoeschen(id);
 
     expect(await datenbank.komponentenFotosLaden(), isEmpty);
+  });
+
+  test('setzt Foto-Pfad und markiert Fotos als gelöscht', () async {
+    final id = await datenbank.komponentenFotoSpeichern(
+      KomponentenFotosCompanion.insert(
+        komponenteId: 'komponente-1',
+        pfad: '/a.jpg',
+        beschreibung: 'Defekt',
+        mimeTyp: 'image/jpeg',
+        aufgenommenAm: DateTime(2026, 1, 1),
+      ),
+    );
+
+    var fotos = await datenbank.komponentenFotosLaden();
+    expect(fotos.single.geloescht, isFalse);
+
+    await datenbank.komponentenFotoPfadSetzen(id, '/b.jpg');
+    fotos = await datenbank.komponentenFotosLaden();
+    expect(fotos.single.pfad, '/b.jpg');
+
+    await datenbank.komponentenFotoAlsGeloeschtMarkieren(id);
+    fotos = await datenbank.komponentenFotosLaden();
+    expect(fotos.single.geloescht, isTrue);
   });
 }

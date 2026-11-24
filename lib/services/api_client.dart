@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -221,6 +222,22 @@ class ApiClient {
     return _listeOderFehler(antwort);
   }
 
+  /// Lädt eine geschützte Datei (z. B. ein Server-Foto) als Rohdaten.
+  Future<Uint8List> getBytes(String pfad) async {
+    final antwort = await _authentifiziert('GET', pfad);
+
+    if (antwort.statusCode < 200 || antwort.statusCode >= 300) {
+      final daten = _dekodiere(antwort);
+      final nachricht = daten['error'];
+      throw ApiException(
+        antwort.statusCode,
+        nachricht is String ? nachricht : 'Fehler ${antwort.statusCode}',
+      );
+    }
+
+    return antwort.bodyBytes;
+  }
+
   Future<Map<String, dynamic>> postJson(
     String pfad,
     Map<String, dynamic> koerper,
@@ -240,6 +257,44 @@ class ApiClient {
   Future<void> delete(String pfad, {Map<String, dynamic>? koerper}) async {
     final antwort = await _authentifiziert('DELETE', pfad, koerper: koerper);
     _werteOderFehler(antwort);
+  }
+
+  Future<Map<String, dynamic>> postMultipart(
+    String pfad, {
+    required String dateiFeld,
+    required String dateiPfad,
+    Map<String, String> felder = const {},
+  }) async {
+    var token = await tokenStore.leseAccessToken();
+
+    if (token == null) {
+      throw const ApiException(401, 'Nicht angemeldet');
+    }
+
+    Future<http.Response> senden(String? aktuellerToken) async {
+      final anfrage = http.MultipartRequest('POST', _uri(pfad));
+
+      if (aktuellerToken != null) {
+        anfrage.headers['authorization'] = 'Bearer $aktuellerToken';
+      }
+
+      anfrage.fields.addAll(felder);
+      anfrage.files.add(
+        await http.MultipartFile.fromPath(dateiFeld, dateiPfad),
+      );
+
+      final gestreamt = await anfrage.send().timeout(dauer);
+      return http.Response.fromStream(gestreamt);
+    }
+
+    var antwort = await _geschuetzt(() => senden(token));
+
+    if (antwort.statusCode == 401 && await erneuereToken()) {
+      token = await tokenStore.leseAccessToken();
+      antwort = await _geschuetzt(() => senden(token));
+    }
+
+    return _werteOderFehler(antwort);
   }
 
   Future<void> abmelden() async {

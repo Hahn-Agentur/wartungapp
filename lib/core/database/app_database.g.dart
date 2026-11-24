@@ -1640,6 +1640,17 @@ class $KomponentenFotosTable extends KomponentenFotos
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _clientFotoIdMeta = const VerificationMeta(
+    'clientFotoId',
+  );
+  @override
+  late final GeneratedColumn<String> clientFotoId = GeneratedColumn<String>(
+    'client_foto_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _pfadMeta = const VerificationMeta('pfad');
   @override
   late final GeneratedColumn<String> pfad = GeneratedColumn<String>(
@@ -1683,15 +1694,32 @@ class $KomponentenFotosTable extends KomponentenFotos
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _geloeschtMeta = const VerificationMeta(
+    'geloescht',
+  );
+  @override
+  late final GeneratedColumn<bool> geloescht = GeneratedColumn<bool>(
+    'geloescht',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("geloescht" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     komponenteId,
     serverFotoId,
+    clientFotoId,
     pfad,
     beschreibung,
     mimeTyp,
     aufgenommenAm,
+    geloescht,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1725,6 +1753,15 @@ class $KomponentenFotosTable extends KomponentenFotos
         serverFotoId.isAcceptableOrUnknown(
           data['server_foto_id']!,
           _serverFotoIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('client_foto_id')) {
+      context.handle(
+        _clientFotoIdMeta,
+        clientFotoId.isAcceptableOrUnknown(
+          data['client_foto_id']!,
+          _clientFotoIdMeta,
         ),
       );
     }
@@ -1766,6 +1803,12 @@ class $KomponentenFotosTable extends KomponentenFotos
     } else if (isInserting) {
       context.missing(_aufgenommenAmMeta);
     }
+    if (data.containsKey('geloescht')) {
+      context.handle(
+        _geloeschtMeta,
+        geloescht.isAcceptableOrUnknown(data['geloescht']!, _geloeschtMeta),
+      );
+    }
     return context;
   }
 
@@ -1787,6 +1830,10 @@ class $KomponentenFotosTable extends KomponentenFotos
         DriftSqlType.string,
         data['${effectivePrefix}server_foto_id'],
       ),
+      clientFotoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_foto_id'],
+      ),
       pfad: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}pfad'],
@@ -1803,6 +1850,10 @@ class $KomponentenFotosTable extends KomponentenFotos
         DriftSqlType.dateTime,
         data['${effectivePrefix}aufgenommen_am'],
       )!,
+      geloescht: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}geloescht'],
+      )!,
     );
   }
 
@@ -1817,18 +1868,25 @@ class KomponentenFotoZeile extends DataClass
   final int id;
   final String komponenteId;
   final String? serverFotoId;
+  final String? clientFotoId;
   final String pfad;
   final String beschreibung;
   final String mimeTyp;
   final DateTime aufgenommenAm;
+
+  /// Markiert ein gelöschtes Foto als Tombstone, damit ein vom Server
+  /// nachgeladenes Foto nicht erneut erscheint.
+  final bool geloescht;
   const KomponentenFotoZeile({
     required this.id,
     required this.komponenteId,
     this.serverFotoId,
+    this.clientFotoId,
     required this.pfad,
     required this.beschreibung,
     required this.mimeTyp,
     required this.aufgenommenAm,
+    required this.geloescht,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1838,10 +1896,14 @@ class KomponentenFotoZeile extends DataClass
     if (!nullToAbsent || serverFotoId != null) {
       map['server_foto_id'] = Variable<String>(serverFotoId);
     }
+    if (!nullToAbsent || clientFotoId != null) {
+      map['client_foto_id'] = Variable<String>(clientFotoId);
+    }
     map['pfad'] = Variable<String>(pfad);
     map['beschreibung'] = Variable<String>(beschreibung);
     map['mime_typ'] = Variable<String>(mimeTyp);
     map['aufgenommen_am'] = Variable<DateTime>(aufgenommenAm);
+    map['geloescht'] = Variable<bool>(geloescht);
     return map;
   }
 
@@ -1852,10 +1914,14 @@ class KomponentenFotoZeile extends DataClass
       serverFotoId: serverFotoId == null && nullToAbsent
           ? const Value.absent()
           : Value(serverFotoId),
+      clientFotoId: clientFotoId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clientFotoId),
       pfad: Value(pfad),
       beschreibung: Value(beschreibung),
       mimeTyp: Value(mimeTyp),
       aufgenommenAm: Value(aufgenommenAm),
+      geloescht: Value(geloescht),
     );
   }
 
@@ -1868,10 +1934,12 @@ class KomponentenFotoZeile extends DataClass
       id: serializer.fromJson<int>(json['id']),
       komponenteId: serializer.fromJson<String>(json['komponenteId']),
       serverFotoId: serializer.fromJson<String?>(json['serverFotoId']),
+      clientFotoId: serializer.fromJson<String?>(json['clientFotoId']),
       pfad: serializer.fromJson<String>(json['pfad']),
       beschreibung: serializer.fromJson<String>(json['beschreibung']),
       mimeTyp: serializer.fromJson<String>(json['mimeTyp']),
       aufgenommenAm: serializer.fromJson<DateTime>(json['aufgenommenAm']),
+      geloescht: serializer.fromJson<bool>(json['geloescht']),
     );
   }
   @override
@@ -1881,10 +1949,12 @@ class KomponentenFotoZeile extends DataClass
       'id': serializer.toJson<int>(id),
       'komponenteId': serializer.toJson<String>(komponenteId),
       'serverFotoId': serializer.toJson<String?>(serverFotoId),
+      'clientFotoId': serializer.toJson<String?>(clientFotoId),
       'pfad': serializer.toJson<String>(pfad),
       'beschreibung': serializer.toJson<String>(beschreibung),
       'mimeTyp': serializer.toJson<String>(mimeTyp),
       'aufgenommenAm': serializer.toJson<DateTime>(aufgenommenAm),
+      'geloescht': serializer.toJson<bool>(geloescht),
     };
   }
 
@@ -1892,18 +1962,22 @@ class KomponentenFotoZeile extends DataClass
     int? id,
     String? komponenteId,
     Value<String?> serverFotoId = const Value.absent(),
+    Value<String?> clientFotoId = const Value.absent(),
     String? pfad,
     String? beschreibung,
     String? mimeTyp,
     DateTime? aufgenommenAm,
+    bool? geloescht,
   }) => KomponentenFotoZeile(
     id: id ?? this.id,
     komponenteId: komponenteId ?? this.komponenteId,
     serverFotoId: serverFotoId.present ? serverFotoId.value : this.serverFotoId,
+    clientFotoId: clientFotoId.present ? clientFotoId.value : this.clientFotoId,
     pfad: pfad ?? this.pfad,
     beschreibung: beschreibung ?? this.beschreibung,
     mimeTyp: mimeTyp ?? this.mimeTyp,
     aufgenommenAm: aufgenommenAm ?? this.aufgenommenAm,
+    geloescht: geloescht ?? this.geloescht,
   );
   KomponentenFotoZeile copyWithCompanion(KomponentenFotosCompanion data) {
     return KomponentenFotoZeile(
@@ -1914,6 +1988,9 @@ class KomponentenFotoZeile extends DataClass
       serverFotoId: data.serverFotoId.present
           ? data.serverFotoId.value
           : this.serverFotoId,
+      clientFotoId: data.clientFotoId.present
+          ? data.clientFotoId.value
+          : this.clientFotoId,
       pfad: data.pfad.present ? data.pfad.value : this.pfad,
       beschreibung: data.beschreibung.present
           ? data.beschreibung.value
@@ -1922,6 +1999,7 @@ class KomponentenFotoZeile extends DataClass
       aufgenommenAm: data.aufgenommenAm.present
           ? data.aufgenommenAm.value
           : this.aufgenommenAm,
+      geloescht: data.geloescht.present ? data.geloescht.value : this.geloescht,
     );
   }
 
@@ -1931,10 +2009,12 @@ class KomponentenFotoZeile extends DataClass
           ..write('id: $id, ')
           ..write('komponenteId: $komponenteId, ')
           ..write('serverFotoId: $serverFotoId, ')
+          ..write('clientFotoId: $clientFotoId, ')
           ..write('pfad: $pfad, ')
           ..write('beschreibung: $beschreibung, ')
           ..write('mimeTyp: $mimeTyp, ')
-          ..write('aufgenommenAm: $aufgenommenAm')
+          ..write('aufgenommenAm: $aufgenommenAm, ')
+          ..write('geloescht: $geloescht')
           ..write(')'))
         .toString();
   }
@@ -1944,10 +2024,12 @@ class KomponentenFotoZeile extends DataClass
     id,
     komponenteId,
     serverFotoId,
+    clientFotoId,
     pfad,
     beschreibung,
     mimeTyp,
     aufgenommenAm,
+    geloescht,
   );
   @override
   bool operator ==(Object other) =>
@@ -1956,37 +2038,45 @@ class KomponentenFotoZeile extends DataClass
           other.id == this.id &&
           other.komponenteId == this.komponenteId &&
           other.serverFotoId == this.serverFotoId &&
+          other.clientFotoId == this.clientFotoId &&
           other.pfad == this.pfad &&
           other.beschreibung == this.beschreibung &&
           other.mimeTyp == this.mimeTyp &&
-          other.aufgenommenAm == this.aufgenommenAm);
+          other.aufgenommenAm == this.aufgenommenAm &&
+          other.geloescht == this.geloescht);
 }
 
 class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
   final Value<int> id;
   final Value<String> komponenteId;
   final Value<String?> serverFotoId;
+  final Value<String?> clientFotoId;
   final Value<String> pfad;
   final Value<String> beschreibung;
   final Value<String> mimeTyp;
   final Value<DateTime> aufgenommenAm;
+  final Value<bool> geloescht;
   const KomponentenFotosCompanion({
     this.id = const Value.absent(),
     this.komponenteId = const Value.absent(),
     this.serverFotoId = const Value.absent(),
+    this.clientFotoId = const Value.absent(),
     this.pfad = const Value.absent(),
     this.beschreibung = const Value.absent(),
     this.mimeTyp = const Value.absent(),
     this.aufgenommenAm = const Value.absent(),
+    this.geloescht = const Value.absent(),
   });
   KomponentenFotosCompanion.insert({
     this.id = const Value.absent(),
     required String komponenteId,
     this.serverFotoId = const Value.absent(),
+    this.clientFotoId = const Value.absent(),
     required String pfad,
     required String beschreibung,
     required String mimeTyp,
     required DateTime aufgenommenAm,
+    this.geloescht = const Value.absent(),
   }) : komponenteId = Value(komponenteId),
        pfad = Value(pfad),
        beschreibung = Value(beschreibung),
@@ -1996,19 +2086,23 @@ class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
     Expression<int>? id,
     Expression<String>? komponenteId,
     Expression<String>? serverFotoId,
+    Expression<String>? clientFotoId,
     Expression<String>? pfad,
     Expression<String>? beschreibung,
     Expression<String>? mimeTyp,
     Expression<DateTime>? aufgenommenAm,
+    Expression<bool>? geloescht,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (komponenteId != null) 'komponente_id': komponenteId,
       if (serverFotoId != null) 'server_foto_id': serverFotoId,
+      if (clientFotoId != null) 'client_foto_id': clientFotoId,
       if (pfad != null) 'pfad': pfad,
       if (beschreibung != null) 'beschreibung': beschreibung,
       if (mimeTyp != null) 'mime_typ': mimeTyp,
       if (aufgenommenAm != null) 'aufgenommen_am': aufgenommenAm,
+      if (geloescht != null) 'geloescht': geloescht,
     });
   }
 
@@ -2016,19 +2110,23 @@ class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
     Value<int>? id,
     Value<String>? komponenteId,
     Value<String?>? serverFotoId,
+    Value<String?>? clientFotoId,
     Value<String>? pfad,
     Value<String>? beschreibung,
     Value<String>? mimeTyp,
     Value<DateTime>? aufgenommenAm,
+    Value<bool>? geloescht,
   }) {
     return KomponentenFotosCompanion(
       id: id ?? this.id,
       komponenteId: komponenteId ?? this.komponenteId,
       serverFotoId: serverFotoId ?? this.serverFotoId,
+      clientFotoId: clientFotoId ?? this.clientFotoId,
       pfad: pfad ?? this.pfad,
       beschreibung: beschreibung ?? this.beschreibung,
       mimeTyp: mimeTyp ?? this.mimeTyp,
       aufgenommenAm: aufgenommenAm ?? this.aufgenommenAm,
+      geloescht: geloescht ?? this.geloescht,
     );
   }
 
@@ -2044,6 +2142,9 @@ class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
     if (serverFotoId.present) {
       map['server_foto_id'] = Variable<String>(serverFotoId.value);
     }
+    if (clientFotoId.present) {
+      map['client_foto_id'] = Variable<String>(clientFotoId.value);
+    }
     if (pfad.present) {
       map['pfad'] = Variable<String>(pfad.value);
     }
@@ -2056,6 +2157,9 @@ class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
     if (aufgenommenAm.present) {
       map['aufgenommen_am'] = Variable<DateTime>(aufgenommenAm.value);
     }
+    if (geloescht.present) {
+      map['geloescht'] = Variable<bool>(geloescht.value);
+    }
     return map;
   }
 
@@ -2065,10 +2169,12 @@ class KomponentenFotosCompanion extends UpdateCompanion<KomponentenFotoZeile> {
           ..write('id: $id, ')
           ..write('komponenteId: $komponenteId, ')
           ..write('serverFotoId: $serverFotoId, ')
+          ..write('clientFotoId: $clientFotoId, ')
           ..write('pfad: $pfad, ')
           ..write('beschreibung: $beschreibung, ')
           ..write('mimeTyp: $mimeTyp, ')
-          ..write('aufgenommenAm: $aufgenommenAm')
+          ..write('aufgenommenAm: $aufgenommenAm, ')
+          ..write('geloescht: $geloescht')
           ..write(')'))
         .toString();
   }
@@ -2979,20 +3085,24 @@ typedef $$KomponentenFotosTableCreateCompanionBuilder =
       Value<int> id,
       required String komponenteId,
       Value<String?> serverFotoId,
+      Value<String?> clientFotoId,
       required String pfad,
       required String beschreibung,
       required String mimeTyp,
       required DateTime aufgenommenAm,
+      Value<bool> geloescht,
     });
 typedef $$KomponentenFotosTableUpdateCompanionBuilder =
     KomponentenFotosCompanion Function({
       Value<int> id,
       Value<String> komponenteId,
       Value<String?> serverFotoId,
+      Value<String?> clientFotoId,
       Value<String> pfad,
       Value<String> beschreibung,
       Value<String> mimeTyp,
       Value<DateTime> aufgenommenAm,
+      Value<bool> geloescht,
     });
 
 class $$KomponentenFotosTableFilterComposer
@@ -3019,6 +3129,11 @@ class $$KomponentenFotosTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get clientFotoId => $composableBuilder(
+    column: $table.clientFotoId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get pfad => $composableBuilder(
     column: $table.pfad,
     builder: (column) => ColumnFilters(column),
@@ -3036,6 +3151,11 @@ class $$KomponentenFotosTableFilterComposer
 
   ColumnFilters<DateTime> get aufgenommenAm => $composableBuilder(
     column: $table.aufgenommenAm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get geloescht => $composableBuilder(
+    column: $table.geloescht,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3064,6 +3184,11 @@ class $$KomponentenFotosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get clientFotoId => $composableBuilder(
+    column: $table.clientFotoId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get pfad => $composableBuilder(
     column: $table.pfad,
     builder: (column) => ColumnOrderings(column),
@@ -3081,6 +3206,11 @@ class $$KomponentenFotosTableOrderingComposer
 
   ColumnOrderings<DateTime> get aufgenommenAm => $composableBuilder(
     column: $table.aufgenommenAm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get geloescht => $composableBuilder(
+    column: $table.geloescht,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -3107,6 +3237,11 @@ class $$KomponentenFotosTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get clientFotoId => $composableBuilder(
+    column: $table.clientFotoId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get pfad =>
       $composableBuilder(column: $table.pfad, builder: (column) => column);
 
@@ -3122,6 +3257,9 @@ class $$KomponentenFotosTableAnnotationComposer
     column: $table.aufgenommenAm,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get geloescht =>
+      $composableBuilder(column: $table.geloescht, builder: (column) => column);
 }
 
 class $$KomponentenFotosTableTableManager
@@ -3164,36 +3302,44 @@ class $$KomponentenFotosTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> komponenteId = const Value.absent(),
                 Value<String?> serverFotoId = const Value.absent(),
+                Value<String?> clientFotoId = const Value.absent(),
                 Value<String> pfad = const Value.absent(),
                 Value<String> beschreibung = const Value.absent(),
                 Value<String> mimeTyp = const Value.absent(),
                 Value<DateTime> aufgenommenAm = const Value.absent(),
+                Value<bool> geloescht = const Value.absent(),
               }) => KomponentenFotosCompanion(
                 id: id,
                 komponenteId: komponenteId,
                 serverFotoId: serverFotoId,
+                clientFotoId: clientFotoId,
                 pfad: pfad,
                 beschreibung: beschreibung,
                 mimeTyp: mimeTyp,
                 aufgenommenAm: aufgenommenAm,
+                geloescht: geloescht,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 required String komponenteId,
                 Value<String?> serverFotoId = const Value.absent(),
+                Value<String?> clientFotoId = const Value.absent(),
                 required String pfad,
                 required String beschreibung,
                 required String mimeTyp,
                 required DateTime aufgenommenAm,
+                Value<bool> geloescht = const Value.absent(),
               }) => KomponentenFotosCompanion.insert(
                 id: id,
                 komponenteId: komponenteId,
                 serverFotoId: serverFotoId,
+                clientFotoId: clientFotoId,
                 pfad: pfad,
                 beschreibung: beschreibung,
                 mimeTyp: mimeTyp,
                 aufgenommenAm: aufgenommenAm,
+                geloescht: geloescht,
               ),
           withReferenceMapper: (p0) => p0
               .map(

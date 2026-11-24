@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../core/database/app_database.dart';
 import '../core/database/database_provider.dart';
@@ -45,11 +49,25 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final snapshot = await _api.snapshot();
     final kunden = kundenAusSnapshot(snapshot);
     final fotoPfade = await _fotoService.ladePfade();
-    final komponentenFotos = await _db.komponentenFotosLaden();
+
+    final bekannteKomponentenIds = <String>{
+      for (final kunde in kunden)
+        for (final bereich in kunde.bereiche)
+          for (final anlage in bereich.anlagen)
+            for (final komponente in anlage.komponenten)
+              if (komponente.id != null) komponente.id!,
+    };
+
+    final komponentenFotos = await _synchronisiereFotos(
+      snapshot['fotos'],
+      bekannteKomponentenIds,
+    );
 
     final fotosProKomponente = <String, List<KomponentenFoto>>{};
 
     for (final zeile in komponentenFotos) {
+      if (zeile.geloescht) continue;
+
       fotosProKomponente
           .putIfAbsent(zeile.komponenteId, () => [])
           .add(_fotoAusZeile(zeile));
@@ -101,11 +119,180 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
       id: zeile.id,
       komponenteId: zeile.komponenteId,
       serverFotoId: zeile.serverFotoId,
+      clientFotoId: zeile.clientFotoId,
       pfad: zeile.pfad,
       beschreibung: zeile.beschreibung,
       mimeTyp: zeile.mimeTyp,
       aufgenommenAm: zeile.aufgenommenAm,
     );
+  }
+
+  /// Führt lokale Fotos mit den Server-Fotos zusammen.
+  ///
+  /// - lädt fehlende Server-Fotos herunter und legt sie lokal an,
+  /// - verknüpft vorhandene lokale Fotos mit ihrer Server-ID,
+  /// - sendet noch ausstehende Uploads erneut (Offline-Nachzügler),
+  /// - berücksichtigt lokale Löschungen (Tombstones), damit gelöschte
+  ///   Server-Fotos nicht erneut auftauchen.
+  Future<List<KomponentenFotoZeile>> _synchronisiereFotos(
+    Object? serverFotosRoh,
+    Set<String> bekannteKomponentenIds,
+  ) async {
+    final vorhandene = await _db.komponentenFotosLaden();
+
+    final nachClientId = <String, KomponentenFotoZeile>{};
+    final nachServerId = <String, KomponentenFotoZeile>{};
+    final geloeschtClient = <String>{};
+    final geloeschtServer = <String>{};
+
+    for (final zeile in vorhandene) {
+      final clientId = zeile.clientFotoId;
+      final serverId = zeile.serverFotoId;
+
+      if (zeile.geloescht) {
+        if (clientId != null) geloeschtClient.add(clientId);
+        if (serverId != null) geloeschtServer.add(serverId);
+        continue;
+      }
+
+      if (clientId != null) nachClientId[clientId] = zeile;
+      if (serverId != null) nachServerId[serverId] = zeile;
+    }
+
+    // Ausstehende Uploads (z. B. offline aufgenommen) erneut senden.
+    for (final zeile in vorhandene) {
+      final clientId = zeile.clientFotoId;
+
+      if (zeile.geloescht ||
+          zeile.serverFotoId != null ||
+          clientId == null ||
+          !bekannteKomponentenIds.contains(zeile.komponenteId)) {
+        continue;
+      }
+
+      final serverId = await _fotoHochladen(
+        zeile.komponenteId,
+        zeile.pfad,
+        clientId,
+        zeile.aufgenommenAm,
+        zeile.beschreibung,
+      );
+
+      if (serverId != null) {
+        await _db.komponentenFotoServerIdSetzen(zeile.id, serverId);
+      }
+    }
+
+    // Server-Fotos übernehmen, die lokal noch fehlen.
+    for (final json in _maps(serverFotosRoh)) {
+      final serverId = json['id'];
+      final komponentenId = json['komponenteId'];
+
+      if (serverId is! String ||
+          komponentenId is! String ||
+          !bekannteKomponentenIds.contains(komponentenId)) {
+        continue;
+      }
+
+      final clientIdRoh = json['clientFotoId'];
+      final clientId = clientIdRoh is String && clientIdRoh.isNotEmpty
+          ? clientIdRoh
+          : null;
+
+      if (geloeschtServer.contains(serverId)) continue;
+      if (clientId != null && geloeschtClient.contains(clientId)) continue;
+
+      final vorhanden =
+          nachServerId[serverId] ??
+          (clientId == null ? null : nachClientId[clientId]);
+
+      if (vorhanden != null) {
+        if (vorhanden.serverFotoId == null) {
+          await _db.komponentenFotoServerIdSetzen(vorhanden.id, serverId);
+          nachServerId[serverId] = vorhanden;
+        }
+
+        final pfad = vorhanden.pfad;
+        if (pfad.isEmpty || !File(pfad).existsSync()) {
+          final neuerPfad = await _serverFotoHerunterladen(json, komponentenId);
+          if (neuerPfad != null) {
+            await _db.komponentenFotoPfadSetzen(vorhanden.id, neuerPfad);
+          }
+        }
+
+        continue;
+      }
+
+      final neuerPfad = await _serverFotoHerunterladen(json, komponentenId);
+      if (neuerPfad == null) continue;
+
+      await _db.komponentenFotoSpeichern(
+        KomponentenFotosCompanion.insert(
+          komponenteId: komponentenId,
+          serverFotoId: Value(serverId),
+          clientFotoId: Value(clientId),
+          pfad: neuerPfad,
+          beschreibung: _textOder(json['beschreibung']),
+          mimeTyp: _textOder(json['mimeTyp'], 'image/jpeg'),
+          aufgenommenAm: _datumOder(json['aufgenommenAm']),
+        ),
+      );
+    }
+
+    return _db.komponentenFotosLaden();
+  }
+
+  Future<String?> _serverFotoHerunterladen(
+    Map<String, dynamic> json,
+    String komponentenId,
+  ) async {
+    final dateiUrl = json['dateiUrl'];
+    if (dateiUrl is! String || dateiUrl.isEmpty) return null;
+
+    try {
+      final bytes = await _api.getBytes(dateiUrl);
+      if (bytes.isEmpty) return null;
+
+      return await _komponentenFotoService.speichereBytes(
+        komponentenId,
+        bytes,
+        _endungFuerMimeTyp(_textOder(json['mimeTyp'], 'image/jpeg')),
+      );
+    } catch (_) {
+      // Konnte nicht geladen werden; beim nächsten Laden erneut versuchen.
+      return null;
+    }
+  }
+
+  String _endungFuerMimeTyp(String mimeTyp) {
+    return switch (mimeTyp.toLowerCase()) {
+      'image/png' => '.png',
+      'image/webp' => '.webp',
+      'image/heic' || 'image/heif' => '.heic',
+      _ => '.jpg',
+    };
+  }
+
+  List<Map<String, dynamic>> _maps(Object? wert) {
+    if (wert is! List) return const [];
+
+    return [
+      for (final eintrag in wert)
+        if (eintrag is Map<String, dynamic>) eintrag,
+    ];
+  }
+
+  String _textOder(Object? wert, [String fallback = '']) {
+    if (wert is String && wert.isNotEmpty) return wert;
+    return fallback;
+  }
+
+  DateTime _datumOder(Object? wert) {
+    if (wert is DateTime) return wert;
+    if (wert is String) {
+      return DateTime.tryParse(wert)?.toLocal() ?? DateTime.now();
+    }
+    return DateTime.now();
   }
 
   /// Lädt die Stammdaten neu, ohne die bisherigen Daten auszublenden.
@@ -415,6 +602,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     );
     final mimeTyp = _komponentenFotoService.mimeTypFuer(pfad);
     final aufgenommenAm = DateTime.now();
+    final clientFotoId = const Uuid().v4();
 
     final id = await _db.komponentenFotoSpeichern(
       KomponentenFotosCompanion.insert(
@@ -423,17 +611,32 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
         beschreibung: beschreibung,
         mimeTyp: mimeTyp,
         aufgenommenAm: aufgenommenAm,
+        clientFotoId: Value(clientFotoId),
       ),
     );
 
-    final foto = KomponentenFoto(
+    var foto = KomponentenFoto(
       id: id,
       komponenteId: komponentenId,
+      clientFotoId: clientFotoId,
       pfad: pfad,
       beschreibung: beschreibung,
       mimeTyp: mimeTyp,
       aufgenommenAm: aufgenommenAm,
     );
+
+    final serverFotoId = await _fotoHochladen(
+      komponentenId,
+      pfad,
+      clientFotoId,
+      aufgenommenAm,
+      beschreibung,
+    );
+
+    if (serverFotoId != null) {
+      await _db.komponentenFotoServerIdSetzen(id, serverFotoId);
+      foto = foto.copyWith(serverFotoId: serverFotoId);
+    }
 
     final komponenten = [...eintrag.anlage.komponenten]
       ..[eintrag.komponentenIndex] = eintrag.komponente.copyWith(
@@ -446,6 +649,35 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
       eintrag.anlagenIndex,
       eintrag.anlage.copyWith(komponenten: komponenten),
     );
+  }
+
+  Future<String?> _fotoHochladen(
+    String komponentenId,
+    String pfad,
+    String clientFotoId,
+    DateTime aufgenommenAm,
+    String beschreibung,
+  ) async {
+    try {
+      final antwort = await _api.postMultipart(
+        '/api/fotos',
+        dateiFeld: 'foto',
+        dateiPfad: pfad,
+        felder: {
+          'komponenteId': komponentenId,
+          'clientFotoId': clientFotoId,
+          'aufgenommenAm': aufgenommenAm.toIso8601String(),
+          'beschreibung': beschreibung,
+        },
+      );
+
+      final id = antwort['id'];
+
+      return id is String ? id : null;
+    } catch (_) {
+      // Foto bleibt lokal und kann später erneut hochgeladen werden.
+      return null;
+    }
   }
 
   Future<void> fotoBeschreibungAendern(int fotoId, String beschreibung) async {
@@ -477,7 +709,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final treffer = _fotoMitId(fotoId);
     if (treffer == null) return;
 
-    await _db.komponentenFotoLoeschen(fotoId);
+    await _db.komponentenFotoAlsGeloeschtMarkieren(fotoId);
     await _komponentenFotoService.entferne(treffer.foto.pfad);
 
     final komponenten = [...treffer.anlage.komponenten]

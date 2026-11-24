@@ -306,6 +306,7 @@ const fotoEingabeSchema = z.object({
   historieId: z.string().uuid().optional(),
   aufgenommenAm: z.coerce.date().optional(),
   clientFotoId: z.string().min(1).optional(),
+  beschreibung: z.string().max(500).optional(),
 });
 
 interface FotoZeile {
@@ -315,6 +316,7 @@ interface FotoZeile {
   anlage_id: string | null;
   dateipfad: string;
   mime_typ: string;
+  beschreibung: string;
   aufgenommen_am: Date;
   techniker_id: string;
   erstellt_am: Date;
@@ -328,6 +330,7 @@ function fotoZuApi(zeile: FotoZeile): Record<string, unknown> {
     historieId: zeile.historie_id,
     anlageId: zeile.anlage_id,
     mimeTyp: zeile.mime_typ,
+    beschreibung: zeile.beschreibung,
     aufgenommenAm: zeile.aufgenommen_am,
     technikerId: zeile.techniker_id,
     erstelltAm: zeile.erstellt_am,
@@ -478,8 +481,8 @@ export function erzeugeMaintenanceRouter(
           const eingefuegt = await tx.query<FotoZeile>(
             `INSERT INTO app.fotos
                (komponente_id, historie_id, anlage_id, dateipfad, mime_typ,
-                aufgenommen_am, techniker_id, client_foto_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                beschreibung, aufgenommen_am, techniker_id, client_foto_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              ON CONFLICT (client_foto_id) DO NOTHING
              RETURNING *`,
             [
@@ -488,6 +491,7 @@ export function erzeugeMaintenanceRouter(
               komponente.rows[0].anlagen_id,
               dateipfad,
               req.file!.mimetype,
+              eingabe.beschreibung ?? '',
               eingabe.aufgenommenAm ?? new Date(),
               benutzer.id,
               eingabe.clientFotoId ?? null,

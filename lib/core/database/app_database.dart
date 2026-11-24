@@ -57,10 +57,15 @@ class KomponentenFotos extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get komponenteId => text()();
   TextColumn get serverFotoId => text().nullable()();
+  TextColumn get clientFotoId => text().nullable()();
   TextColumn get pfad => text()();
   TextColumn get beschreibung => text()();
   TextColumn get mimeTyp => text()();
   DateTimeColumn get aufgenommenAm => dateTime()();
+
+  /// Markiert ein gelöschtes Foto als Tombstone, damit ein vom Server
+  /// nachgeladenes Foto nicht erneut erscheint.
+  BoolColumn get geloescht => boolean().withDefault(const Constant(false))();
 }
 
 @DriftDatabase(
@@ -73,7 +78,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -84,6 +89,15 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await migrator.createTable(komponentenFotos);
+      }
+      if (from < 4) {
+        await migrator.addColumn(
+          komponentenFotos,
+          komponentenFotos.clientFotoId,
+        );
+      }
+      if (from < 5) {
+        await migrator.addColumn(komponentenFotos, komponentenFotos.geloescht);
       }
     },
   );
@@ -104,6 +118,24 @@ class AppDatabase extends _$AppDatabase {
   }) {
     return (update(komponentenFotos)..where((t) => t.id.equals(id))).write(
       KomponentenFotosCompanion(beschreibung: Value(beschreibung)),
+    );
+  }
+
+  Future<void> komponentenFotoServerIdSetzen(int id, String serverFotoId) {
+    return (update(komponentenFotos)..where((t) => t.id.equals(id))).write(
+      KomponentenFotosCompanion(serverFotoId: Value(serverFotoId)),
+    );
+  }
+
+  Future<void> komponentenFotoPfadSetzen(int id, String pfad) {
+    return (update(komponentenFotos)..where((t) => t.id.equals(id))).write(
+      KomponentenFotosCompanion(pfad: Value(pfad)),
+    );
+  }
+
+  Future<void> komponentenFotoAlsGeloeschtMarkieren(int id) {
+    return (update(komponentenFotos)..where((t) => t.id.equals(id))).write(
+      const KomponentenFotosCompanion(geloescht: Value(true)),
     );
   }
 

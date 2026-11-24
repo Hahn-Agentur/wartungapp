@@ -120,6 +120,7 @@ export function erzeugeSyncRouter(
         historieId: zeile.historie_id,
         anlageId: zeile.anlage_id,
         mimeTyp: zeile.mime_typ,
+        beschreibung: zeile.beschreibung,
         aufgenommenAm: zeile.aufgenommen_am,
         technikerId: zeile.techniker_id,
         erstelltAm: zeile.erstellt_am,

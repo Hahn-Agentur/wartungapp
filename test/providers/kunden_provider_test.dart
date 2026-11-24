@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +79,41 @@ void main() {
   KundenNotifier notifier() => container.read(kundenProvider.notifier);
 
   Future<List<Kunde>> kunden() => container.read(kundenProvider.future);
+
+  ProviderContainer containerMit(ApiClient api) {
+    return ProviderContainer.test(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        aktuellerBenutzerProvider.overrideWithValue(testBenutzer),
+        anlagenFotoServiceProvider.overrideWithValue(FakeAnlagenFotoService()),
+        appDatabaseProvider.overrideWithValue(datenbank),
+        komponentenFotoServiceProvider.overrideWithValue(
+          FakeKomponentenFotoService(),
+        ),
+      ],
+    );
+  }
+
+  Map<String, dynamic> snapshotMitServerFoto({
+    String id = 'foto-srv-1',
+    String clientFotoId = 'client-x',
+    String beschreibung = 'Von Gerät B',
+  }) {
+    final snapshot = seedSnapshot();
+    snapshot['fotos'] = [
+      {
+        'id': id,
+        'komponenteId': 'komponente-1',
+        'clientFotoId': clientFotoId,
+        'mimeTyp': 'image/jpeg',
+        'beschreibung': beschreibung,
+        'aufgenommenAm': '2026-02-01T08:00:00.000Z',
+        'dateiUrl': '/api/fotos/$id/datei',
+      },
+    ];
+
+    return snapshot;
+  }
 
   Future<String> neuenKundenAnlegen() async {
     final vorher = await kunden();
@@ -385,6 +420,8 @@ void main() {
 
     expect(komponente.fotos, hasLength(1));
     expect(komponente.fotos.single.beschreibung, 'Defekt');
+    expect(komponente.fotos.single.clientFotoId, isNotNull);
+    expect(komponente.fotos.single.serverFotoId, isNotNull);
 
     final fotoId = komponente.fotos.single.id!;
 
@@ -418,6 +455,94 @@ void main() {
     expect(komponente.fotos, hasLength(1));
     expect(komponente.fotos.single.beschreibung, 'Defekt');
   });
+
+  test('lädt Server-Fotos herunter und zeigt ihre Beschreibung', () async {
+    final eigener = containerMit(
+      FakeApiClient(snapshot: snapshotMitServerFoto()),
+    );
+
+    final komponente = anlageMitId(
+      await eigener.read(kundenProvider.future),
+      'anlage-1',
+    ).komponenten.single;
+
+    expect(komponente.fotos, hasLength(1));
+    expect(komponente.fotos.single.beschreibung, 'Von Gerät B');
+    expect(komponente.fotos.single.serverFotoId, 'foto-srv-1');
+    expect(komponente.fotos.single.clientFotoId, 'client-x');
+    expect(komponente.fotos.single.id, isNotNull);
+  });
+
+  test(
+    'legt dasselbe Server-Foto beim Aktualisieren nicht doppelt an',
+    () async {
+      final eigener = containerMit(
+        FakeApiClient(snapshot: snapshotMitServerFoto()),
+      );
+      final notifierEigen = eigener.read(kundenProvider.notifier);
+
+      await eigener.read(kundenProvider.future);
+      await notifierEigen.aktualisieren();
+
+      final komponente = anlageMitId(
+        await eigener.read(kundenProvider.future),
+        'anlage-1',
+      ).komponenten.single;
+
+      expect(komponente.fotos, hasLength(1));
+    },
+  );
+
+  test('holt ausstehende Komponentenfotos beim Laden nach', () async {
+    await datenbank.komponentenFotoSpeichern(
+      KomponentenFotosCompanion.insert(
+        komponenteId: 'komponente-1',
+        pfad: '/tmp/offline.jpg',
+        beschreibung: 'Offline',
+        mimeTyp: 'image/jpeg',
+        aufgenommenAm: DateTime(2026, 1, 1),
+        clientFotoId: const Value('client-offline'),
+      ),
+    );
+
+    final komponente = anlageMitId(
+      await kunden(),
+      'anlage-1',
+    ).komponenten.single;
+
+    expect(komponente.fotos.single.serverFotoId, isNotNull);
+  });
+
+  test(
+    'gelöschtes Server-Foto erscheint nach Aktualisieren nicht erneut',
+    () async {
+      final eigener = containerMit(
+        FakeApiClient(snapshot: snapshotMitServerFoto()),
+      );
+      final notifierEigen = eigener.read(kundenProvider.notifier);
+
+      var komponente = anlageMitId(
+        await eigener.read(kundenProvider.future),
+        'anlage-1',
+      ).komponenten.single;
+
+      await notifierEigen.fotoLoeschen(komponente.fotos.single.id!);
+
+      komponente = anlageMitId(
+        await eigener.read(kundenProvider.future),
+        'anlage-1',
+      ).komponenten.single;
+      expect(komponente.fotos, isEmpty);
+
+      await notifierEigen.aktualisieren();
+
+      komponente = anlageMitId(
+        await eigener.read(kundenProvider.future),
+        'anlage-1',
+      ).komponenten.single;
+      expect(komponente.fotos, isEmpty);
+    },
+  );
 
   test('löscht Komponenten, Anlagen und Bereiche', () async {
     final kundenId = await neuenKundenAnlegen();

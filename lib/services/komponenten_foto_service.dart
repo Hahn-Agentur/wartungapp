@@ -16,6 +16,14 @@ class KomponentenFotoException implements Exception {
 /// Dauerhafte lokale Ablage für Komponenten-Fotoanhänge.
 abstract class KomponentenFotoService {
   Future<String> speichere(String komponenteId, String quellPfad);
+
+  /// Speichert bereits geladene Rohdaten (z. B. ein Server-Foto) dauerhaft.
+  Future<String> speichereBytes(
+    String komponenteId,
+    List<int> bytes,
+    String endung,
+  );
+
   Future<void> entferne(String? pfad);
   String mimeTypFuer(String pfad);
 }
@@ -71,6 +79,27 @@ class LokalerKomponentenFotoService implements KomponentenFotoService {
 
     final ziel = await quelle.copy(zielPfad);
     return ziel.path;
+  }
+
+  @override
+  Future<String> speichereBytes(
+    String komponenteId,
+    List<int> bytes,
+    String endung,
+  ) async {
+    final normalisiert = endung.toLowerCase();
+    final sichereEndung = _erlaubteEndungen.contains(normalisiert)
+        ? normalisiert
+        : '.jpg';
+
+    final verzeichnis = await _fotoVerzeichnis();
+    final zielPfad = p.join(
+      verzeichnis.path,
+      '$komponenteId-${const Uuid().v4()}$sichereEndung',
+    );
+
+    await File(zielPfad).writeAsBytes(bytes, flush: true);
+    return zielPfad;
   }
 
   @override

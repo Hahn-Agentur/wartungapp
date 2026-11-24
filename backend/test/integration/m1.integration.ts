@@ -198,10 +198,12 @@ describe('Wartung und Historie', () => {
       .set('authorization', `Bearer ${technikerToken}`)
       .field('komponenteId', komponenteId)
       .field('clientFotoId', 'it-foto-1')
+      .field('beschreibung', 'Defekt an der Pumpe')
       .attach('foto', png, 'test.png');
 
     expect(hochladen.status).toBe(201);
     expect(hochladen.body.mimeTyp).toBe('image/png');
+    expect(hochladen.body.beschreibung).toBe('Defekt an der Pumpe');
 
     const datei = await request(app)
       .get(hochladen.body.dateiUrl)
@@ -223,6 +225,7 @@ describe('Synchronisierung', () => {
     expect(antwort.body.komponenten).toHaveLength(1);
     expect(antwort.body.wartungshistorie).toHaveLength(1);
     expect(antwort.body.fotos).toHaveLength(1);
+    expect(antwort.body.fotos[0].beschreibung).toBe('Defekt an der Pumpe');
     expect(antwort.body.cursor).toBeGreaterThan(0);
   });
 

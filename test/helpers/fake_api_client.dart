@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:wartungs_app/models/benutzer.dart';
 import 'package:wartungs_app/services/api_client.dart';
 
@@ -107,6 +109,12 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> snapshot() async => _snapshot;
+
+  @override
+  Future<Uint8List> getBytes(String pfad) async {
+    _zaehler++;
+    return Uint8List.fromList(const [1, 2, 3, 4]);
+  }
 
   @override
   Future<List<Map<String, dynamic>>> getJsonListe(String pfad) async {
@@ -235,6 +243,22 @@ class FakeApiClient extends ApiClient {
     }
 
     return const [];
+  }
+
+  @override
+  Future<Map<String, dynamic>> postMultipart(
+    String pfad, {
+    required String dateiFeld,
+    required String dateiPfad,
+    Map<String, String> felder = const {},
+  }) async {
+    _zaehler++;
+
+    return {
+      'id': 'foto-$_zaehler',
+      'dateiUrl': '/api/fotos/foto-$_zaehler/datei',
+      ...felder,
+    };
   }
 
   @override
