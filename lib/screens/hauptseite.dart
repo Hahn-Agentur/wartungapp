@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../services/api_client.dart';
 import 'berichte_screen.dart';
+import 'benutzer_screen.dart';
 import 'dashboard_screen.dart';
 import 'kunden_screen.dart';
 import 'vorlagen_screen.dart';
@@ -37,6 +38,12 @@ class _HauptseiteState extends ConsumerState<Hauptseite> {
       titel: 'Vorlagen',
       symbol: Icons.dashboard_customize,
       seite: VorlagenScreen(),
+      nurAdmin: true,
+    ),
+    _Tab(
+      titel: 'Benutzer',
+      symbol: Icons.manage_accounts,
+      seite: BenutzerScreen(),
       nurAdmin: true,
     ),
     _Tab(

@@ -105,6 +105,22 @@ class FakeApiClient extends ApiClient {
 
   final Map<String, dynamic> _snapshot;
   final Map<String, Map<String, dynamic>> _erstellteKomponenten = {};
+  final List<Map<String, dynamic>> _benutzer = [
+    {
+      'id': 'benutzer-1',
+      'name': 'Test Admin',
+      'email': 'admin@test.local',
+      'rolle': 'admin',
+      'aktiv': true,
+    },
+    {
+      'id': 'techniker-1',
+      'name': 'Test Techniker',
+      'email': 'techniker@test.local',
+      'rolle': 'techniker',
+      'aktiv': true,
+    },
+  ];
   int _zaehler = 0;
 
   @override
@@ -119,6 +135,12 @@ class FakeApiClient extends ApiClient {
   @override
   Future<List<Map<String, dynamic>>> getJsonListe(String pfad) async {
     final uri = Uri.parse('http://fake.local$pfad');
+
+    if (uri.path == '/api/benutzer') {
+      return [
+        for (final eintrag in _benutzer) Map<String, dynamic>.of(eintrag),
+      ];
+    }
 
     if (uri.path == '/api/anlagenplaene') {
       if (uri.queryParameters['bereichId'] != 'bereich-1') return const [];
@@ -266,6 +288,19 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad == '/api/benutzer') {
+      _zaehler++;
+      final eintrag = {
+        'id': 'benutzer-$_zaehler',
+        'name': koerper['name'],
+        'email': koerper['email'],
+        'rolle': koerper['rolle'],
+        'aktiv': true,
+      };
+      _benutzer.add(eintrag);
+      return eintrag;
+    }
+
     if (pfad.startsWith('/api/komponenten/') && pfad.endsWith('/status')) {
       final teile = pfad.split('/');
       final komponentenId = teile[3];
@@ -343,6 +378,24 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad.startsWith('/api/benutzer/')) {
+      final id = pfad.split('/').last;
+      final index = _benutzer.indexWhere((eintrag) => eintrag['id'] == id);
+
+      if (index < 0) {
+        throw const ApiException(404, 'Benutzer nicht gefunden');
+      }
+
+      final eintrag = Map<String, dynamic>.of(_benutzer[index]);
+
+      if (koerper.containsKey('name')) eintrag['name'] = koerper['name'];
+      if (koerper.containsKey('rolle')) eintrag['rolle'] = koerper['rolle'];
+      if (koerper.containsKey('aktiv')) eintrag['aktiv'] = koerper['aktiv'];
+
+      _benutzer[index] = eintrag;
+      return eintrag;
+    }
+
     final id = pfad.split('/').last;
     final alt = _finde(id);
     final revision = alt?['revision'];

@@ -605,6 +605,119 @@ void main() {
     );
   });
 
+  testWidgets('Admin sieht den Benutzer-Tab', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Benutzer'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Techniker sieht den Benutzer-Tab nicht', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeTechnikerAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Benutzer'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Admin legt einen Benutzer an', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Benutzer'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Benutzerverwaltung'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Benutzer hinzufügen'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    final felder = find.descendant(
+      of: dialog,
+      matching: find.byType(TextField),
+    );
+
+    await tester.enterText(felder.at(0), 'Neuer Prüfer');
+    await tester.enterText(felder.at(1), 'pruefer@test.local');
+    await tester.enterText(felder.at(2), 'geheim123');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neuer Prüfer'), findsOneWidget);
+  });
+
   testWidgets('Anlagentyp ist ein Dropdown aus den Vorlagen', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
