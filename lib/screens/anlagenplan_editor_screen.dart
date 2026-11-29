@@ -926,36 +926,50 @@ class _Inspector extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Eigenschaften',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          if (ausgewaehlt == null)
-            const Text(
-              'Element auswählen oder zuerst eine Vorlage platzieren.',
-              style: TextStyle(color: Colors.grey),
-            )
-          else
-            _Eigenschaften(
-              element: ausgewaehlt,
-              elemente: elemente,
-              anlagenListe: anlagenListe,
-              anlagen: anlagen,
-              onVerknuepfen: onVerknuepfen,
-              onLoeschen: onLoeschen,
-              onDrehen: onDrehen,
-              onSkalieren: onSkalieren,
-              onKopieren: onKopieren,
-              onGroesseAendern: onGroesseAendern,
-              onBezeichnungAendern: onBezeichnungAendern,
-              onUmkehrenAendern: onUmkehrenAendern,
-              onAnlageOeffnen: onAnlageOeffnen,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Eigenschaften',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (ausgewaehlt != null)
+                  IconButton(
+                    tooltip: 'Element löschen',
+                    onPressed: () => onLoeschen(ausgewaehlt.lokalId),
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  ),
+              ],
             ),
-        ],
+            const SizedBox(height: 12),
+            if (ausgewaehlt == null)
+              const Text(
+                'Element auswählen oder zuerst eine Vorlage platzieren.',
+                style: TextStyle(color: Colors.grey),
+              )
+            else
+              _Eigenschaften(
+                element: ausgewaehlt,
+                elemente: elemente,
+                anlagenListe: anlagenListe,
+                anlagen: anlagen,
+                onVerknuepfen: onVerknuepfen,
+                onDrehen: onDrehen,
+                onSkalieren: onSkalieren,
+                onKopieren: onKopieren,
+                onGroesseAendern: onGroesseAendern,
+                onBezeichnungAendern: onBezeichnungAendern,
+                onUmkehrenAendern: onUmkehrenAendern,
+                onAnlageOeffnen: onAnlageOeffnen,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -968,7 +982,6 @@ class _Eigenschaften extends StatelessWidget {
     required this.anlagenListe,
     required this.anlagen,
     required this.onVerknuepfen,
-    required this.onLoeschen,
     required this.onDrehen,
     required this.onSkalieren,
     required this.onKopieren,
@@ -983,7 +996,6 @@ class _Eigenschaften extends StatelessWidget {
   final List<Anlage> anlagenListe;
   final Map<String, Anlage> anlagen;
   final void Function(String lokalId, String? anlagenId) onVerknuepfen;
-  final void Function(String lokalId) onLoeschen;
   final void Function(String lokalId, double grad) onDrehen;
   final void Function(String lokalId, double faktor) onSkalieren;
   final void Function(String lokalId) onKopieren;
@@ -1171,18 +1183,6 @@ class _Eigenschaften extends StatelessWidget {
               label: const Text('Anlagenseite öffnen'),
             ),
           ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: TextButton.icon(
-            onPressed: () => onLoeschen(element.lokalId),
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-            label: const Text(
-              'Element löschen',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ),
       ],
     );
   }
