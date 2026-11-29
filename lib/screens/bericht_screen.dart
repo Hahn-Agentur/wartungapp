@@ -182,7 +182,7 @@ class _BerichtScreenState extends State<BerichtScreen> {
                   Text(
                     'Wartungsbericht - ${bericht.kundeName}',
                     style: const TextStyle(
-                      fontSize: 28,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -436,7 +436,7 @@ class _FirmenKopf extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Image.file(
                       File(logo),
-                      height: 60,
+                      height: 100,
                       fit: BoxFit.contain,
                       alignment: Alignment.centerLeft,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
