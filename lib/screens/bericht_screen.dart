@@ -424,46 +424,46 @@ class _FirmenKopf extends StatelessWidget {
       if (firma.email.isNotEmpty) firma.email,
     ];
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: logo == null
-              ? const SizedBox.shrink()
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: Image.file(
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 2,
+            child: logo == null
+                ? const SizedBox.shrink()
+                : Image.file(
                     File(logo),
-                    height: 72,
                     fit: BoxFit.contain,
+                    alignment: Alignment.centerLeft,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
-                ),
-        ),
-        Expanded(
-          flex: 1,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (firma.name.isNotEmpty)
-                Text(
-                  firma.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-              for (final zeile in kontakt)
-                Text(
-                  zeile,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                ),
-            ],
           ),
-        ),
-      ],
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (firma.name.isNotEmpty)
+                  Text(
+                    firma.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                for (final zeile in kontakt)
+                  Text(
+                    zeile,
+                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
