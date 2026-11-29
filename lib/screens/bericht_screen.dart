@@ -426,7 +426,7 @@ class _FirmenKopf extends StatelessWidget {
 
     return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             flex: 2,
@@ -434,14 +434,12 @@ class _FirmenKopf extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      heightFactor: 0.7,
-                      child: Image.file(
-                        File(logo),
-                        fit: BoxFit.contain,
-                        alignment: Alignment.centerLeft,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
+                    child: Image.file(
+                      File(logo),
+                      height: 60,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerLeft,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
           ),

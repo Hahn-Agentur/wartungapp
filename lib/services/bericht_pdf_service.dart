@@ -100,16 +100,6 @@ class BerichtPdfService {
   }
 
   pw.Widget _firmaKopf(Firmendaten? firma, Uint8List? logo) {
-    final hatName = firma != null && firma.name.isNotEmpty;
-    final kontaktAnzahl = [
-      firma?.adresse,
-      firma?.telefon,
-      firma?.email,
-    ].where((wert) => wert != null && wert.isNotEmpty).length;
-
-    // Logohöhe = Höhe des Firmendatenblocks (Name + Kontaktzeilen).
-    final blockHoehe = (hatName ? 17.0 : 0.0) + kontaktAnzahl * 11.0;
-
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -119,7 +109,7 @@ class BerichtPdfService {
               ? pw.SizedBox()
               : pw.Image(
                   pw.MemoryImage(logo),
-                  height: blockHoehe <= 0 ? 28 : blockHoehe * 0.7,
+                  height: 40,
                   fit: pw.BoxFit.contain,
                   alignment: pw.Alignment.centerLeft,
                 ),
