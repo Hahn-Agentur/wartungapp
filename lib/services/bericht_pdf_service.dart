@@ -232,7 +232,7 @@ class BerichtPdfService {
       children: [
         pw.Text(
           '${anlage.nummer} - ${anlage.name}',
-          style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 4),
         if (anlage.komponenten.isEmpty)
@@ -268,7 +268,7 @@ class BerichtPdfService {
                   '(Stückzahl: ${komponente.stueckzahl})',
                   style: pw.TextStyle(
                     fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
+                    fontWeight: pw.FontWeight.normal,
                   ),
                 ),
               ),

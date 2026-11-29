@@ -329,9 +329,15 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
                           '${bericht.kundeName} - ${bericht.bereichName}',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        subtitle: Text(
-                          'Erstellt am '
-                          '${formatiereZeitpunkt(bericht.erstelltAm)}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Erstellt am '
+                              '${formatiereZeitpunkt(bericht.erstelltAm)}',
+                            ),
+                            Text('Zeitraum: ${_zeitraumText(bericht)}'),
+                          ],
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -362,4 +368,18 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
       ),
     );
   }
+}
+
+/// Zeitraum eines Berichts als Datum (ohne Uhrzeit).
+String _zeitraumText(Bericht bericht) {
+  final von = bericht.zeitraumVon;
+  final bis = bericht.zeitraumBis;
+
+  if (von == null && bis == null) return 'Gesamter Zeitraum';
+  if (von != null && bis != null) {
+    return '${formatiereDatum(von)} – ${formatiereDatum(bis)}';
+  }
+  if (von != null) return 'ab ${formatiereDatum(von)}';
+
+  return 'bis ${formatiereDatum(bis)}';
 }

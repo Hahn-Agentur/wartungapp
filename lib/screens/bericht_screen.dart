@@ -272,7 +272,7 @@ class _AnlagenListe extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${anlage.nummer} - ${anlage.name}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontWeight: FontWeight.w400),
                   ),
                 ),
                 StatusZaehler(
@@ -334,7 +334,7 @@ class _KomponenteZeile extends StatelessWidget {
                 child: Text(
                   '${komponente.nummer} - ${komponente.name} '
                   '(Stückzahl: ${komponente.stueckzahl})',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontWeight: FontWeight.w400),
                 ),
               ),
               _StatusChip(status: komponente.status),
