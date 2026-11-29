@@ -13,6 +13,7 @@ class AnlagenKomponente {
     this.revision = 1,
     this.erstelltVon,
     this.fotos = const [],
+    this.eigenschaften = const {},
   });
 
   final String? id;
@@ -30,6 +31,9 @@ class AnlagenKomponente {
   /// Lokale Fotoanhänge.
   final List<KomponentenFoto> fotos;
 
+  /// Benutzerdefinierte Werte (aus einer Komponentenvorlage).
+  final Map<String, dynamic> eigenschaften;
+
   AnlagenKomponente copyWith({
     String? id,
     String? anlagenId,
@@ -41,6 +45,7 @@ class AnlagenKomponente {
     int? revision,
     String? erstelltVon,
     List<KomponentenFoto>? fotos,
+    Map<String, dynamic>? eigenschaften,
   }) {
     return AnlagenKomponente(
       id: id ?? this.id,
@@ -53,6 +58,7 @@ class AnlagenKomponente {
       revision: revision ?? this.revision,
       erstelltVon: erstelltVon ?? this.erstelltVon,
       fotos: fotos ?? this.fotos,
+      eigenschaften: eigenschaften ?? this.eigenschaften,
     );
   }
 }

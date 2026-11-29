@@ -699,6 +699,29 @@ class _Inhalt extends StatelessWidget {
                                               .onSurfaceVariant,
                                         ),
                                       ),
+                                      if (komponente
+                                          .eigenschaften
+                                          .isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          children: [
+                                            for (final eintrag
+                                                in komponente
+                                                    .eigenschaften
+                                                    .entries)
+                                              Chip(
+                                                label: Text(
+                                                  '${eintrag.key}: '
+                                                  '${eintrag.value}',
+                                                ),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                              ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

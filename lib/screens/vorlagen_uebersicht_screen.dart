@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'anlagentypen_screen.dart';
+import 'komponentenvorlagen_screen.dart';
 import 'vorlagen_screen.dart';
 
 class VorlagenUebersichtScreen extends StatelessWidget {
@@ -51,6 +52,17 @@ class VorlagenUebersichtScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              _Karte(
+                titel: 'Komponentenvorlagen',
+                hinweis: 'Komponenten mit eigenen Feldern',
+                icon: Icons.build_circle_outlined,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const KomponentenvorlagenScreen(),
+                  ),
+                ),
+              ),
             ],
           ),
         ],
@@ -87,7 +99,7 @@ class _Karte extends StatelessWidget {
 
     return SizedBox(
       width: 300,
-      height: 180,
+      height: 200,
       child: Card(
         child: InkWell(
           onTap: onTap,

@@ -117,6 +117,7 @@ AnlagenKomponente komponenteAusApi(Map<String, dynamic> json) {
     status: statusAusApi(_textOder(json['status'], 'inOrdnung')),
     revision: _int(json['revision'], fallback: 1),
     erstelltVon: _text(json['erstelltVon']),
+    eigenschaften: _map(json['eigenschaften']),
   );
 }
 
@@ -190,6 +191,7 @@ Map<String, dynamic> komponenteZuApi(
     'stueckzahl': komponente.stueckzahl,
     'beschreibung': komponente.beschreibung,
     'status': statusZuApi(komponente.status),
+    'eigenschaften': komponente.eigenschaften,
   };
 }
 
@@ -199,6 +201,7 @@ Map<String, dynamic> komponentePatchZuApi(AnlagenKomponente komponente) {
     'nummer': komponente.nummer,
     'stueckzahl': komponente.stueckzahl,
     'beschreibung': komponente.beschreibung,
+    'eigenschaften': komponente.eigenschaften,
     'baseRevision': komponente.revision,
   };
 }
@@ -242,4 +245,9 @@ int _int(Object? wert, {required int fallback}) {
   if (wert is int) return wert;
   if (wert is num) return wert.toInt();
   return fallback;
+}
+
+Map<String, dynamic> _map(Object? wert) {
+  if (wert is Map<String, dynamic>) return wert;
+  return const {};
 }

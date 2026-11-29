@@ -110,6 +110,7 @@ const komponentenSchema = z.object({
   stueckzahl: z.number().int().min(1).default(1),
   beschreibung: text.default(''),
   status: status.default('inOrdnung'),
+  eigenschaften: z.record(z.string(), z.unknown()).default({}),
 });
 
 // Status wird ausschließlich über /api/komponenten/:id/status geändert,
@@ -289,6 +290,7 @@ export const ressourcen: RessourceKonfiguration[] = [
       { api: 'stueckzahl', db: 'stueckzahl' },
       { api: 'beschreibung', db: 'beschreibung' },
       { api: 'status', db: 'status' },
+      { api: 'eigenschaften', db: 'eigenschaften' },
       { api: 'erstelltVon', db: 'erstellt_von', nurLesen: true },
     ],
     schema: komponentenSchema,

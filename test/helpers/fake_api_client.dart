@@ -81,6 +81,7 @@ Map<String, dynamic> seedSnapshot() {
         'beschreibung': 'Hauptpumpe',
         'status': 'inOrdnung',
         'revision': 1,
+        'eigenschaften': {'Innendurchmesser': '30', 'Länge': '120'},
       },
       {
         'id': 'komponente-2',
@@ -168,6 +169,37 @@ class FakeApiClient extends ApiClient {
       ],
     },
   ];
+  final List<Map<String, dynamic>> _komponentenvorlagen = [
+    {
+      'id': 'kompv-1',
+      'name': 'Antriebswelle',
+      'beschreibung': 'Welle mit Passfeder',
+      'revision': 1,
+      'felder': [
+        {
+          'id': 'kvf-1',
+          'name': 'Länge',
+          'typ': 'zahl',
+          'optionen': <String>[],
+          'muster': '500',
+        },
+        {
+          'id': 'kvf-2',
+          'name': 'Durchmesser',
+          'typ': 'zahl',
+          'optionen': <String>[],
+          'muster': '40',
+        },
+        {
+          'id': 'kvf-3',
+          'name': 'Werkstoff',
+          'typ': 'auswahl',
+          'optionen': ['Stahl', 'Edelstahl'],
+          'muster': 'Stahl',
+        },
+      ],
+    },
+  ];
   int _zaehler = 0;
 
   @override
@@ -213,6 +245,13 @@ class FakeApiClient extends ApiClient {
     if (uri.path == '/api/anlagentypen') {
       return [
         for (final eintrag in _anlagentypen) Map<String, dynamic>.of(eintrag),
+      ];
+    }
+
+    if (uri.path == '/api/komponentenvorlagen') {
+      return [
+        for (final eintrag in _komponentenvorlagen)
+          Map<String, dynamic>.of(eintrag),
       ];
     }
 

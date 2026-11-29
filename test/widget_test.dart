@@ -382,6 +382,66 @@ void main() {
     expect(find.text('Betreut von'), findsOneWidget);
   });
 
+  testWidgets('Komponente aus Vorlage übernehmen und Eigenschaften anzeigen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    // Eigenschaften der vorhandenen Komponente werden angezeigt.
+    expect(find.textContaining('Innendurchmesser'), findsOneWidget);
+
+    // Neue Komponente aus Vorlage.
+    await tester.tap(find.text('Komponente hinzufügen'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aus Vorlage auswählen'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'Antrieb');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Antriebswelle').last);
+    await tester.pumpAndSettle();
+
+    // Felder der Vorlage erscheinen (mit Musterwerten).
+    expect(find.text('Länge'), findsOneWidget);
+    expect(find.text('Durchmesser'), findsOneWidget);
+    expect(find.text('Werkstoff'), findsOneWidget);
+  });
+
   testWidgets('Admin bearbeitet eine Anlage über den Dialog', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;

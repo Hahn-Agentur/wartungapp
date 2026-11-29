@@ -933,3 +933,58 @@ describe('Anlagentypen', () => {
     expect(antwort.body.nummer).toBe('');
   });
 });
+
+describe('Komponentenvorlagen', () => {
+  it('legt eine Vorlage mit Feldern an und speichert Eigenschaften an einer Komponente', async () => {
+    const angelegt = await request(app)
+      .post('/api/komponentenvorlagen')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Antriebswelle',
+        beschreibung: 'Welle mit Passfeder',
+        felder: [
+          { name: 'Länge', typ: 'zahl', muster: '500' },
+          {
+            name: 'Werkstoff',
+            typ: 'auswahl',
+            optionen: ['Stahl', 'Edelstahl'],
+            muster: 'Stahl',
+          },
+        ],
+      });
+
+    expect(angelegt.status).toBe(201);
+    expect(angelegt.body.felder).toHaveLength(2);
+    expect(angelegt.body.felder[1].optionen).toEqual(['Stahl', 'Edelstahl']);
+
+    const liste = await request(app)
+      .get('/api/komponentenvorlagen')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(liste.status).toBe(200);
+    expect(liste.body).toHaveLength(1);
+
+    const verboten = await request(app)
+      .post('/api/komponentenvorlagen')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ name: 'X', felder: [] });
+
+    expect(verboten.status).toBe(403);
+
+    const komponente = await request(app)
+      .post('/api/komponenten')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        anlagenId,
+        name: 'Welle',
+        nummer: 'K-9',
+        eigenschaften: { Länge: '500', Werkstoff: 'Stahl' },
+      });
+
+    expect(komponente.status).toBe(201);
+    expect(komponente.body.eigenschaften).toEqual({
+      Länge: '500',
+      Werkstoff: 'Stahl',
+    });
+  });
+});
