@@ -283,8 +283,8 @@ class _Vorschau extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final qrGroesse = math.min(
-              constraints.maxWidth * 0.6,
-              constraints.maxHeight * 0.4,
+              constraints.maxWidth * 0.62,
+              constraints.maxHeight * 0.44,
             );
 
             return Column(
@@ -309,10 +309,10 @@ class _Vorschau extends StatelessWidget {
                       children: [
                         if (zeigeLogo)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.only(bottom: 5),
                             child: Image.file(
                               File(logoPfad),
-                              height: 18,
+                              height: 26,
                               alignment: Alignment.centerLeft,
                               errorBuilder: (_, _, _) =>
                                   const SizedBox.shrink(),
@@ -320,12 +320,12 @@ class _Vorschau extends StatelessWidget {
                           ),
                         const Text(
                           'Betreut von',
-                          style: TextStyle(fontSize: 8, color: Colors.black54),
+                          style: TextStyle(fontSize: 9, color: Colors.black54),
                         ),
                         Text(
                           firma.name.isEmpty ? '—' : firma.name,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                           ),
@@ -334,7 +334,7 @@ class _Vorschau extends StatelessWidget {
                           Text(
                             firma.adresse,
                             style: const TextStyle(
-                              fontSize: 8,
+                              fontSize: 9,
                               color: Colors.black87,
                             ),
                           ),
@@ -342,7 +342,7 @@ class _Vorschau extends StatelessWidget {
                           Text(
                             'Tel.: ${firma.telefon}',
                             style: const TextStyle(
-                              fontSize: 8,
+                              fontSize: 9,
                               color: Colors.black87,
                             ),
                           ),
@@ -350,19 +350,19 @@ class _Vorschau extends StatelessWidget {
                           Text(
                             firma.email,
                             style: const TextStyle(
-                              fontSize: 8,
+                              fontSize: 9,
                               color: Colors.black87,
                             ),
                           ),
-                        const Divider(height: 10),
+                        const Divider(height: 12),
                         const Text(
                           'Bei Rückfragen:',
-                          style: TextStyle(fontSize: 8, color: Colors.black54),
+                          style: TextStyle(fontSize: 9, color: Colors.black54),
                         ),
                         Text(
                           'Anlage $anlagenNummer',
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                           ),
@@ -371,7 +371,7 @@ class _Vorschau extends StatelessWidget {
                           Text(
                             anlagenName,
                             style: const TextStyle(
-                              fontSize: 9,
+                              fontSize: 10,
                               color: Colors.black87,
                             ),
                           ),
@@ -379,7 +379,7 @@ class _Vorschau extends StatelessWidget {
                           Text(
                             optionen.zusatztext.trim(),
                             style: const TextStyle(
-                              fontSize: 8,
+                              fontSize: 9,
                               color: Colors.black54,
                             ),
                           ),
