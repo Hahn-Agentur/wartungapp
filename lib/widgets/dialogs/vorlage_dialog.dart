@@ -28,24 +28,242 @@ class _VorlageDialogState extends State<VorlageDialog> {
     },
     'kreis': {
       'primitive': [
-        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.4},
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.42},
       ],
     },
-    'linie': {
+    'gurtfoerderer': {
       'primitive': [
-        {'typ': 'linie', 'x1': 0.08, 'y1': 0.5, 'x2': 0.92, 'y2': 0.5},
+        {'typ': 'rechteck', 'x': 0.05, 'y': 0.3, 'breite': 0.9, 'hoehe': 0.4},
+        {'typ': 'linie', 'x1': 0.05, 'y1': 0.5, 'x2': 0.95, 'y2': 0.5},
       ],
     },
-    'pfeil': {
+    'rollenbahn': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.05, 'y': 0.3, 'breite': 0.9, 'hoehe': 0.4},
+        {'typ': 'linie', 'x1': 0.18, 'y1': 0.3, 'x2': 0.18, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.32, 'y1': 0.3, 'x2': 0.32, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.46, 'y1': 0.3, 'x2': 0.46, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.6, 'y1': 0.3, 'x2': 0.6, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.74, 'y1': 0.3, 'x2': 0.74, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.88, 'y1': 0.3, 'x2': 0.88, 'y2': 0.7},
+      ],
+    },
+    'kettenfoerderer': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.05, 'y': 0.35, 'breite': 0.9, 'hoehe': 0.3},
+        {'typ': 'kreis', 'cx': 0.2, 'cy': 0.5, 'r': 0.06},
+        {'typ': 'kreis', 'cx': 0.35, 'cy': 0.5, 'r': 0.06},
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.06},
+        {'typ': 'kreis', 'cx': 0.65, 'cy': 0.5, 'r': 0.06},
+        {'typ': 'kreis', 'cx': 0.8, 'cy': 0.5, 'r': 0.06},
+      ],
+    },
+    'plattenfoerderer': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.05, 'y': 0.3, 'breite': 0.9, 'hoehe': 0.4},
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.05, 'y': 0.7},
+            {'x': 0.2, 'y': 0.3},
+            {'x': 0.35, 'y': 0.7},
+            {'x': 0.5, 'y': 0.3},
+            {'x': 0.65, 'y': 0.7},
+            {'x': 0.8, 'y': 0.3},
+            {'x': 0.95, 'y': 0.7},
+          ],
+        },
+      ],
+    },
+    'steigfoerderer': {
+      'primitive': [
+        {'typ': 'linie', 'x1': 0.05, 'y1': 0.78, 'x2': 0.95, 'y2': 0.28},
+        {'typ': 'linie', 'x1': 0.05, 'y1': 0.92, 'x2': 0.95, 'y2': 0.42},
+      ],
+    },
+    'kurvenband': {
       'primitive': [
         {
           'typ': 'polylinie',
           'punkte': [
-            {'x': 0.08, 'y': 0.5},
-            {'x': 0.9, 'y': 0.5},
-            {'x': 0.7, 'y': 0.32},
+            {'x': 0.9, 'y': 0.15},
+            {'x': 0.6, 'y': 0.15},
+            {'x': 0.35, 'y': 0.3},
+            {'x': 0.2, 'y': 0.55},
+            {'x': 0.2, 'y': 0.9},
           ],
         },
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.9, 'y': 0.35},
+            {'x': 0.65, 'y': 0.35},
+            {'x': 0.45, 'y': 0.48},
+            {'x': 0.35, 'y': 0.65},
+            {'x': 0.35, 'y': 0.9},
+          ],
+        },
+      ],
+    },
+    'wendel': {
+      'primitive': [
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.5, 'y': 0.5},
+            {'x': 0.62, 'y': 0.5},
+            {'x': 0.62, 'y': 0.38},
+            {'x': 0.42, 'y': 0.38},
+            {'x': 0.42, 'y': 0.62},
+            {'x': 0.66, 'y': 0.62},
+            {'x': 0.66, 'y': 0.32},
+            {'x': 0.38, 'y': 0.32},
+            {'x': 0.38, 'y': 0.72},
+            {'x': 0.72, 'y': 0.72},
+            {'x': 0.72, 'y': 0.28},
+          ],
+        },
+      ],
+    },
+    'drehtisch': {
+      'primitive': [
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.34},
+        {'typ': 'linie', 'x1': 0.26, 'y1': 0.26, 'x2': 0.74, 'y2': 0.74},
+        {'typ': 'linie', 'x1': 0.26, 'y1': 0.74, 'x2': 0.74, 'y2': 0.26},
+      ],
+    },
+    'hubtisch': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.2, 'y': 0.5, 'breite': 0.6, 'hoehe': 0.34},
+        {'typ': 'linie', 'x1': 0.5, 'y1': 0.42, 'x2': 0.5, 'y2': 0.1},
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.4, 'y': 0.22},
+            {'x': 0.5, 'y': 0.1},
+            {'x': 0.6, 'y': 0.22},
+          ],
+        },
+      ],
+    },
+    'schwenkband': {
+      'primitive': [
+        {
+          'typ': 'rechteck',
+          'x': 0.08,
+          'y': 0.55,
+          'breite': 0.55,
+          'hoehe': 0.22,
+        },
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.66, 'y': 0.66},
+            {'x': 0.82, 'y': 0.5},
+            {'x': 0.86, 'y': 0.28},
+          ],
+        },
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.76, 'y': 0.34},
+            {'x': 0.86, 'y': 0.28},
+            {'x': 0.9, 'y': 0.4},
+          ],
+        },
+      ],
+    },
+    'zufuehrtrichter': {
+      'primitive': [
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.08, 'y': 0.15},
+            {'x': 0.4, 'y': 0.78},
+            {'x': 0.6, 'y': 0.78},
+            {'x': 0.92, 'y': 0.15},
+          ],
+        },
+      ],
+    },
+    'bunker': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.25, 'y': 0.12, 'breite': 0.5, 'hoehe': 0.4},
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.25, 'y': 0.52},
+            {'x': 0.5, 'y': 0.88},
+            {'x': 0.75, 'y': 0.52},
+          ],
+        },
+      ],
+    },
+    'weiche': {
+      'primitive': [
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.08, 'y': 0.8},
+            {'x': 0.5, 'y': 0.5},
+            {'x': 0.92, 'y': 0.22},
+          ],
+        },
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.5, 'y': 0.5},
+            {'x': 0.92, 'y': 0.8},
+          ],
+        },
+      ],
+    },
+    'stopper': {
+      'primitive': [
+        {'typ': 'linie', 'x1': 0.08, 'y1': 0.5, 'x2': 0.78, 'y2': 0.5},
+        {'typ': 'linie', 'x1': 0.78, 'y1': 0.26, 'x2': 0.78, 'y2': 0.74},
+      ],
+    },
+    'antrieb': {
+      'primitive': [
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.34},
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.38, 'y': 0.64},
+            {'x': 0.38, 'y': 0.36},
+            {'x': 0.5, 'y': 0.54},
+            {'x': 0.62, 'y': 0.36},
+            {'x': 0.62, 'y': 0.64},
+          ],
+        },
+      ],
+    },
+    'umlenkrolle': {
+      'primitive': [
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.36},
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.08},
+        {'typ': 'linie', 'x1': 0.5, 'y1': 0.14, 'x2': 0.5, 'y2': 0.42},
+      ],
+    },
+    'sensor': {
+      'primitive': [
+        {'typ': 'rechteck', 'x': 0.1, 'y': 0.4, 'breite': 0.22, 'hoehe': 0.2},
+        {'typ': 'linie', 'x1': 0.38, 'y1': 0.5, 'x2': 0.72, 'y2': 0.3},
+        {'typ': 'linie', 'x1': 0.38, 'y1': 0.5, 'x2': 0.8, 'y2': 0.5},
+        {'typ': 'linie', 'x1': 0.38, 'y1': 0.5, 'x2': 0.72, 'y2': 0.7},
+      ],
+    },
+    'auffangwanne': {
+      'primitive': [
+        {
+          'typ': 'rechteck',
+          'x': 0.12,
+          'y': 0.28,
+          'breite': 0.76,
+          'hoehe': 0.42,
+        },
+        {'typ': 'linie', 'x1': 0.12, 'y1': 0.5, 'x2': 0.88, 'y2': 0.5},
       ],
     },
   };
@@ -53,8 +271,24 @@ class _VorlageDialogState extends State<VorlageDialog> {
   static const _basisNamen = <String, String>{
     'rechteck': 'Rechteck',
     'kreis': 'Kreis',
-    'linie': 'Linie',
-    'pfeil': 'Pfeil',
+    'gurtfoerderer': 'Gurtförderer',
+    'rollenbahn': 'Rollenbahn',
+    'kettenfoerderer': 'Kettenförderer',
+    'plattenfoerderer': 'Plattenförderer',
+    'steigfoerderer': 'Steigförderer',
+    'kurvenband': 'Kurvenband 90°',
+    'wendel': 'Wendel/Spirale',
+    'drehtisch': 'Drehtisch',
+    'hubtisch': 'Hubtisch',
+    'schwenkband': 'Schwenkband',
+    'zufuehrtrichter': 'Zuführtrichter',
+    'bunker': 'Bunker/Silo',
+    'weiche': 'Weiche',
+    'stopper': 'Stopper',
+    'antrieb': 'Antrieb/Motor',
+    'umlenkrolle': 'Umlenkrolle',
+    'sensor': 'Sensor',
+    'auffangwanne': 'Auffangwanne',
   };
 
   late final TextEditingController _nameController;
@@ -157,6 +391,36 @@ class _VorlageDialogState extends State<VorlageDialog> {
     );
   }
 
+  /// Geometrie für die Mini-Vorschau eines Auswahl-Eintrags.
+  Map<String, dynamic> _geometrieFuer(String schluessel) {
+    if (schluessel == 'bestehend') {
+      return widget.vorlage?.geometrie ?? _basisFormen['rechteck']!;
+    }
+
+    return _basisFormen[schluessel] ?? _basisFormen['rechteck']!;
+  }
+
+  /// Kleine Vorschau (Symbol) für einen Eintrag.
+  Widget _vorschau(String schluessel) {
+    return SizedBox(
+      width: 40,
+      height: 26,
+      child: CustomPaint(
+        painter: PlanSymbolPainter(
+          geometrie: _geometrieFuer(schluessel),
+          farbe: Colors.blueGrey,
+        ),
+      ),
+    );
+  }
+
+  Widget _basisEintrag(String schluessel, String name) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [_vorschau(schluessel), const SizedBox(width: 10), Text(name)],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final titel = widget.kopie
@@ -167,14 +431,14 @@ class _VorlageDialogState extends State<VorlageDialog> {
 
     final basisItems = <DropdownMenuItem<String>>[
       if (widget.vorlage != null)
-        const DropdownMenuItem(
+        DropdownMenuItem(
           value: 'bestehend',
-          child: Text('Bestehende Skizze beibehalten'),
+          child: _basisEintrag('bestehend', 'Bestehende Skizze beibehalten'),
         ),
       for (final eintrag in _basisFormen.keys)
         DropdownMenuItem(
           value: eintrag,
-          child: Text(_basisNamen[eintrag] ?? eintrag),
+          child: _basisEintrag(eintrag, _basisNamen[eintrag] ?? eintrag),
         ),
     ];
 
