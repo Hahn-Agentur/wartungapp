@@ -1077,7 +1077,16 @@ void main() {
 
     await tester.enterText(felder.at(0), 'Muster GmbH');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    final firmaKarte = find.ancestor(
+      of: find.text('Firmendaten'),
+      matching: find.byType(Card),
+    );
+    await tester.tap(
+      find.descendant(
+        of: firmaKarte,
+        matching: find.widgetWithText(FilledButton, 'Speichern'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Firmendaten gespeichert.'), findsOneWidget);

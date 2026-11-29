@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/status_farben.dart';
+import '../core/qr/qr_link.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/anlagen_komponente.dart';
@@ -13,6 +14,7 @@ import '../models/benutzer.dart';
 import '../models/komponenten_foto.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
+import '../providers/qr_einstellungen_provider.dart';
 import '../providers/wartungshistorie_provider.dart';
 import '../services/anlagen_foto_service.dart';
 import '../services/api_client.dart';
@@ -20,6 +22,7 @@ import '../services/komponenten_foto_service.dart';
 import '../widgets/detail_zeile.dart';
 import '../widgets/dialogs/komponente_dialog.dart';
 import '../widgets/dialogs/komponente_status_dialog.dart';
+import '../widgets/dialogs/qr_anzeige_dialog.dart';
 import '../widgets/dialogs/text_eingabe_dialog.dart';
 import '../widgets/foto_vorschau_dialog.dart';
 import '../widgets/status_anzeige.dart';
@@ -349,6 +352,25 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
     return findeAnlage(kunden, widget.anlagenId)?.anlage;
   }
 
+  Future<void> _qrCodeAnzeigen() async {
+    final anlage = _aktuelleAnlage();
+    final id = anlage?.id;
+
+    if (anlage == null || id == null) return;
+
+    final basis = ref.read(qrBasisUrlProvider).value ?? qrBasisUrlStandard;
+    final link = anlagenQrLink(basisUrl: basis, anlagenId: id);
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => QrAnzeigeDialog(
+        titel: anlage.name,
+        untertitel: anlage.nummer,
+        link: link,
+      ),
+    );
+  }
+
   Widget _fotoPlatzhalter() {
     final scheme = Theme.of(context).colorScheme;
 
@@ -441,6 +463,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
               istAdmin ||
               (istTechniker && komponente.erstelltVon == benutzerId),
           anlagenFoto: _anlagenFoto,
+          onQrCode: _qrCodeAnzeigen,
           komponenteHinzufuegen: _komponenteHinzufuegen,
           komponenteBearbeiten: _komponenteBearbeiten,
           komponenteStatusAendern: _komponenteStatusAendern,
@@ -459,6 +482,7 @@ class _Inhalt extends StatelessWidget {
     required this.darfBearbeiten,
     required this.darfLoeschen,
     required this.anlagenFoto,
+    required this.onQrCode,
     required this.komponenteHinzufuegen,
     required this.komponenteBearbeiten,
     required this.komponenteStatusAendern,
@@ -471,6 +495,7 @@ class _Inhalt extends StatelessWidget {
   final bool darfBearbeiten;
   final bool Function(AnlagenKomponente komponente) darfLoeschen;
   final Widget Function(Anlage anlage) anlagenFoto;
+  final VoidCallback onQrCode;
   final VoidCallback komponenteHinzufuegen;
   final void Function(AnlagenKomponente komponente) komponenteBearbeiten;
   final void Function(AnlagenKomponente komponente) komponenteStatusAendern;
@@ -482,7 +507,16 @@ class _Inhalt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(anlage.name)),
+      appBar: AppBar(
+        title: Text(anlage.name),
+        actions: [
+          IconButton(
+            tooltip: 'QR-Code',
+            icon: const Icon(Icons.qr_code_2),
+            onPressed: onQrCode,
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(

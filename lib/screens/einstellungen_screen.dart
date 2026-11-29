@@ -9,6 +9,7 @@ import '../models/firmendaten.dart';
 import '../providers/auth_provider.dart';
 import '../providers/firmen_logo_provider.dart';
 import '../providers/firmendaten_provider.dart';
+import '../providers/qr_einstellungen_provider.dart';
 import '../providers/server_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/api_client.dart';
@@ -23,6 +24,7 @@ class EinstellungenScreen extends ConsumerWidget {
     final serverUrl = ref.watch(serverUrlProvider).value ?? apiBasisUrl;
     final istAdmin = ref.watch(aktuellerBenutzerProvider)?.istAdmin ?? false;
     final firmaAsync = ref.watch(firmendatenProvider);
+    final qrBasis = ref.watch(qrBasisUrlProvider).value ?? qrBasisUrlStandard;
 
     return SingleChildScrollView(
       child: Column(
@@ -111,6 +113,8 @@ class EinstellungenScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+                _QrKarte(basisUrl: qrBasis, darfBearbeiten: istAdmin),
+                const SizedBox(height: 16),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -157,6 +161,116 @@ class EinstellungenScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QrKarte extends ConsumerStatefulWidget {
+  const _QrKarte({required this.basisUrl, required this.darfBearbeiten});
+
+  final String basisUrl;
+  final bool darfBearbeiten;
+
+  @override
+  ConsumerState<_QrKarte> createState() => _QrKarteState();
+}
+
+class _QrKarteState extends ConsumerState<_QrKarte> {
+  late final TextEditingController _basis;
+  bool _speichert = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _basis = TextEditingController(text: widget.basisUrl);
+  }
+
+  @override
+  void dispose() {
+    _basis.dispose();
+    super.dispose();
+  }
+
+  Future<void> _speichern() async {
+    setState(() => _speichert = true);
+
+    final fehler = await ref
+        .read(qrBasisUrlProvider.notifier)
+        .speichern(_basis.text);
+
+    if (!mounted) return;
+
+    setState(() => _speichert = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          fehler == null
+              ? 'QR-Basis-URL gespeichert.'
+              : 'Speichern fehlgeschlagen: $fehler',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'QR-Code',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Basis-URL für Anlagen-QR-Codes (pro Gerät gespeichert)',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _basis,
+              enabled: widget.darfBearbeiten,
+              decoration: const InputDecoration(
+                labelText: 'Basis-URL',
+                hintText: 'z. B. https://wartung.firma.de',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Beispiel-Link: ${widget.basisUrl}/anlage/<Anlagen-ID>',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            if (widget.darfBearbeiten)
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: _speichert ? null : _speichern,
+                  icon: _speichert
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: const Text('Speichern'),
+                ),
+              )
+            else
+              Text(
+                'Nur Administratoren dürfen die QR-Basis-URL ändern.',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+          ],
+        ),
       ),
     );
   }

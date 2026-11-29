@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/status_farben.dart';
+import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/bereich.dart';
 import '../models/kunde.dart';
 import '../providers/kunden_provider.dart';
 import '../widgets/status_anzeige.dart';
 import 'anlage_details_screen.dart';
+import 'qr_scanner_screen.dart';
 
 /// Ein Suchtreffer: Anlage samt zugehörigem Kunden und Bereich.
 typedef AnlagenTreffer = ({Kunde kunde, Bereich bereich, Anlage anlage});
@@ -71,6 +73,26 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
     );
   }
 
+  Future<void> _qrScannen() async {
+    final id = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (context) => const QrScannerScreen()),
+    );
+
+    if (!mounted || id == null) return;
+
+    final kunden = ref.read(kundenProvider).value ?? const <Kunde>[];
+
+    if (findeAnlage(kunden, id) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Keine passende Anlage gefunden.')),
+      );
+      return;
+    }
+
+    _anlageOeffnen(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final kundenAsync = ref.watch(kundenProvider);
@@ -80,12 +102,33 @@ class _AnlagenScreenState extends ConsumerState<AnlagenScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Anlagensuche',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Anlagensuche',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text('Anlagen nach Kunde und Anlagennummer finden'),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: _qrScannen,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('QR-Code scannen'),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          const Text('Anlagen nach Kunde und Anlagennummer finden'),
           const SizedBox(height: 20),
           Wrap(
             spacing: 16,
