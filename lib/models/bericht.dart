@@ -141,6 +141,7 @@ class BerichtKomponente {
     this.letzteBemerkung,
     this.letzteBemerkungAm,
     this.fotos = const [],
+    this.eigenschaften = const {},
   });
 
   final String id;
@@ -153,6 +154,9 @@ class BerichtKomponente {
   final DateTime? letzteBemerkungAm;
   final List<BerichtFoto> fotos;
 
+  /// Benutzerdefinierte Komponenteneigenschaften (Snapshot).
+  final Map<String, dynamic> eigenschaften;
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -164,6 +168,7 @@ class BerichtKomponente {
       'letzteBemerkung': letzteBemerkung,
       'letzteBemerkungAm': letzteBemerkungAm?.toIso8601String(),
       'fotos': [for (final foto in fotos) foto.toJson()],
+      'eigenschaften': eigenschaften,
     };
   }
 
@@ -181,6 +186,9 @@ class BerichtKomponente {
         for (final eintrag in _liste(json['fotos']))
           BerichtFoto.ausJson(eintrag),
       ],
+      eigenschaften: json['eigenschaften'] is Map<String, dynamic>
+          ? json['eigenschaften'] as Map<String, dynamic>
+          : const {},
     );
   }
 }

@@ -305,6 +305,19 @@ class BerichtPdfService {
                 ),
               ),
             ),
+          if (komponente.eigenschaften.isNotEmpty)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 2),
+              child: pw.Text(
+                komponente.eigenschaften.entries
+                    .map((eintrag) => '${eintrag.key}: ${eintrag.value}')
+                    .join(' · '),
+                style: const pw.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ),
           if (komponente.fotos.isNotEmpty)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 4),

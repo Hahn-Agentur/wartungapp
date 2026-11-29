@@ -23,6 +23,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
   DateTime? _von;
   DateTime? _bis;
   bool _komponentenAnhaenge = true;
+  bool _komponentenEigenschaften = true;
   bool _erstellt = false;
 
   Future<void> _datumWaehlen(bool von) async {
@@ -64,6 +65,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
           von: _von,
           bis: _bis,
           komponentenAnhaenge: _komponentenAnhaenge,
+          komponentenEigenschaften: _komponentenEigenschaften,
         );
 
     if (!mounted) return;
@@ -244,24 +246,6 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
                                   : formatiereZeitpunkt(_bis),
                             ),
                           ),
-                          FilledButton.icon(
-                            onPressed:
-                                _erstellt ||
-                                    _kundenId == null ||
-                                    _bereichId == null
-                                ? null
-                                : _erstellen,
-                            icon: _erstellt
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.picture_as_pdf),
-                            label: const Text('Bericht erstellen'),
-                          ),
                         ],
                       ),
                       CheckboxListTile(
@@ -272,6 +256,39 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
                         ),
                         title: const Text('Komponentenanhänge übernehmen'),
                         controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _komponentenEigenschaften,
+                        onChanged: (wert) => setState(
+                          () => _komponentenEigenschaften = wert ?? false,
+                        ),
+                        title: const Text(
+                          'Komponenteneigenschaften übernehmen',
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed:
+                              _erstellt ||
+                                  _kundenId == null ||
+                                  _bereichId == null
+                              ? null
+                              : _erstellen,
+                          icon: _erstellt
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.picture_as_pdf),
+                          label: const Text('Bericht erstellen'),
+                        ),
                       ),
                     ],
                   );

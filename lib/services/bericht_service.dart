@@ -21,6 +21,7 @@ class BerichtService {
     DateTime? zeitraumVon,
     DateTime? zeitraumBis,
     bool komponentenAnhaenge = true,
+    bool komponentenEigenschaften = true,
     Firmendaten? firma,
   }) {
     final anlagen = [
@@ -31,6 +32,7 @@ class BerichtService {
           zeitraumVon,
           zeitraumBis,
           komponentenAnhaenge,
+          komponentenEigenschaften,
         ),
     ];
 
@@ -77,6 +79,7 @@ class BerichtService {
     DateTime? von,
     DateTime? bis,
     bool komponentenAnhaenge,
+    bool komponentenEigenschaften,
   ) {
     final status = anlage.gesamtStatusOderNull;
 
@@ -94,6 +97,7 @@ class BerichtService {
             von,
             bis,
             komponentenAnhaenge,
+            komponentenEigenschaften,
           ),
       ],
     );
@@ -105,6 +109,7 @@ class BerichtService {
     DateTime? von,
     DateTime? bis,
     bool komponentenAnhaenge,
+    bool komponentenEigenschaften,
   ) {
     WartungsHistorieEintrag? letzte;
 
@@ -147,6 +152,9 @@ class BerichtService {
                 ),
             ]
           : const [],
+      eigenschaften: komponentenEigenschaften
+          ? komponente.eigenschaften
+          : const {},
     );
   }
 }

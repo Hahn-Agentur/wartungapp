@@ -59,6 +59,7 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     DateTime? von,
     DateTime? bis,
     bool komponentenAnhaenge = true,
+    bool komponentenEigenschaften = true,
   }) async {
     final vorher = state;
 
@@ -112,6 +113,7 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
             zeitraumVon: vonNormalisiert,
             zeitraumBis: bisNormalisiert,
             komponentenAnhaenge: komponentenAnhaenge,
+            komponentenEigenschaften: komponentenEigenschaften,
             firma: ref.read(firmendatenProvider).value,
           );
 

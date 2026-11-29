@@ -189,4 +189,80 @@ void main() {
 
     expect(bericht.anlagen.single.komponenten.first.fotos, isEmpty);
   });
+
+  test('übernimmt Komponenteneigenschaften nur bei Bedarf', () {
+    final kundeMitEigenschaften = Kunde(
+      id: 'kunde-1',
+      name: 'Muster GmbH',
+      nummer: 'K-1',
+      adresse: '',
+      ansprechpartner: '',
+      telefon: '',
+      email: '',
+      bereiche: [
+        Bereich(
+          id: 'bereich-1',
+          kundenId: 'kunde-1',
+          name: 'Produktion',
+          beschreibung: '',
+          anlagen: [
+            Anlage(
+              id: 'anlage-1',
+              bereicheId: 'bereich-1',
+              name: 'Presse',
+              nummer: 'A-1',
+              typ: 'Presse',
+              beschreibung: '',
+              komponenten: const [
+                AnlagenKomponente(
+                  id: 'k-1',
+                  anlagenId: 'anlage-1',
+                  name: 'Welle',
+                  nummer: 'K-01',
+                  beschreibung: '',
+                  eigenschaften: {'Länge': '500', 'Durchmesser': '40'},
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final mit = const BerichtService().erstelle(
+      kunde: kundeMitEigenschaften,
+      bereich: kundeMitEigenschaften.bereiche.single,
+      plan: plan,
+      planElemente: const [],
+      historie: const [],
+    );
+
+    expect(mit.anlagen.single.komponenten.single.eigenschaften, {
+      'Länge': '500',
+      'Durchmesser': '40',
+    });
+
+    final wieder = Bericht.ausJson(
+      kundeName: mit.kundeName,
+      bereichName: mit.bereichName,
+      erstelltAm: mit.erstelltAm,
+      daten: mit.toJson(),
+    );
+
+    expect(wieder.anlagen.single.komponenten.single.eigenschaften, {
+      'Länge': '500',
+      'Durchmesser': '40',
+    });
+
+    final ohne = const BerichtService().erstelle(
+      kunde: kundeMitEigenschaften,
+      bereich: kundeMitEigenschaften.bereiche.single,
+      plan: plan,
+      planElemente: const [],
+      historie: const [],
+      komponentenEigenschaften: false,
+    );
+
+    expect(ohne.anlagen.single.komponenten.single.eigenschaften, isEmpty);
+  });
 }

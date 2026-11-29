@@ -350,6 +350,13 @@ class _KomponenteZeile extends StatelessWidget {
               '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
               style: TextStyle(color: Colors.grey[700], fontSize: 13),
             ),
+          if (komponente.eigenschaften.isNotEmpty)
+            Text(
+              komponente.eigenschaften.entries
+                  .map((eintrag) => '${eintrag.key}: ${eintrag.value}')
+                  .join(' · '),
+              style: TextStyle(color: Colors.grey[700], fontSize: 13),
+            ),
           if (komponente.fotos.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
