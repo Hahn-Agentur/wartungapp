@@ -784,6 +784,41 @@ class _VorlagenPalette extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
+            'Werkzeuge',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Card(
+            color: pfeilAktiv ? Colors.blue.withValues(alpha: 0.08) : null,
+            shape: RoundedRectangleBorder(
+              side: BorderSide(
+                color: pfeilAktiv ? Colors.blue : Colors.transparent,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: ListTile(
+              onTap: onPfeilWaehlen,
+              leading: SizedBox(
+                width: 58,
+                height: 38,
+                child: CustomPaint(
+                  painter: PlanSymbolPainter(
+                    geometrie: planPfeilGeometrie,
+                    farbe: pfeilAktiv ? Colors.blue : Colors.blueGrey,
+                  ),
+                ),
+              ),
+              title: const Text(
+                'Pfeil mit Text',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text('Werkzeug'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          const Text(
             'Vorlagen',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
@@ -791,28 +826,6 @@ class _VorlagenPalette extends StatelessWidget {
           const Text(
             'Globale Anlagenvorlagen des Administrators.',
             style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Werkzeuge',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onPfeilWaehlen,
-              style: OutlinedButton.styleFrom(
-                backgroundColor: pfeilAktiv
-                    ? Colors.blue.withValues(alpha: 0.08)
-                    : null,
-                side: BorderSide(
-                  color: pfeilAktiv ? Colors.blue : Colors.transparent,
-                ),
-              ),
-              icon: const Icon(Icons.arrow_right_alt),
-              label: const Text('Pfeil mit Text'),
-            ),
           ),
           const SizedBox(height: 12),
           Expanded(
