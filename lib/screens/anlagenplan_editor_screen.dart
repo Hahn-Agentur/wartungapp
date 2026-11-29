@@ -221,6 +221,23 @@ class _AnlagenplanEditorScreenState
     });
   }
 
+  void _groesseAendern(String lokalId, double breite, double hoehe) {
+    final plan = _plan;
+    final index = _elemente.indexWhere((element) => element.lokalId == lokalId);
+    if (plan == null || index < 0) return;
+
+    final geaendert = groesseAendern(
+      _elemente[index],
+      breite: breite,
+      hoehe: hoehe,
+      plan: plan,
+    );
+
+    _aendereMitUndo(() {
+      _elemente = [..._elemente]..[index] = geaendert;
+    });
+  }
+
   void _kopieren(String lokalId) {
     final plan = _plan;
     final index = _elemente.indexWhere((element) => element.lokalId == lokalId);
@@ -647,6 +664,7 @@ class _AnlagenplanEditorScreenState
                           onDrehen: _drehen,
                           onSkalieren: _skalieren,
                           onKopieren: _kopieren,
+                          onGroesseAendern: _groesseAendern,
                           onAnlageOeffnen: (anlagenId) {
                             Navigator.push(
                               context,
@@ -781,6 +799,7 @@ class _Inspector extends StatelessWidget {
     required this.onDrehen,
     required this.onSkalieren,
     required this.onKopieren,
+    required this.onGroesseAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -793,6 +812,8 @@ class _Inspector extends StatelessWidget {
   final void Function(String lokalId, double grad) onDrehen;
   final void Function(String lokalId, double faktor) onSkalieren;
   final void Function(String lokalId) onKopieren;
+  final void Function(String lokalId, double breite, double hoehe)
+  onGroesseAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -825,6 +846,7 @@ class _Inspector extends StatelessWidget {
               onDrehen: onDrehen,
               onSkalieren: onSkalieren,
               onKopieren: onKopieren,
+              onGroesseAendern: onGroesseAendern,
               onAnlageOeffnen: onAnlageOeffnen,
             ),
         ],
@@ -844,6 +866,7 @@ class _Eigenschaften extends StatelessWidget {
     required this.onDrehen,
     required this.onSkalieren,
     required this.onKopieren,
+    required this.onGroesseAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -856,6 +879,8 @@ class _Eigenschaften extends StatelessWidget {
   final void Function(String lokalId, double grad) onDrehen;
   final void Function(String lokalId, double faktor) onSkalieren;
   final void Function(String lokalId) onKopieren;
+  final void Function(String lokalId, double breite, double hoehe)
+  onGroesseAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -933,10 +958,17 @@ class _Eigenschaften extends StatelessWidget {
           'Position: ${element.x.toStringAsFixed(0)} / '
           '${element.y.toStringAsFixed(0)}',
         ),
-        Text(
-          'Größe: ${element.breite.toStringAsFixed(0)} × '
-          '${element.hoehe.toStringAsFixed(0)}',
+        const Text('Größe', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        _GroesseFelder(
+          key: ValueKey(
+            'groesse-${element.lokalId}-${element.breite}-${element.hoehe}',
+          ),
+          element: element,
+          onAendern: (breite, hoehe) =>
+              onGroesseAendern(element.lokalId, breite, hoehe),
         ),
+        const SizedBox(height: 12),
         Text('Drehung: ${element.rotation.toStringAsFixed(0)}°'),
         const SizedBox(height: 16),
         const Text(
@@ -1031,6 +1063,81 @@ class _EditorFehler extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _GroesseFelder extends StatefulWidget {
+  const _GroesseFelder({
+    super.key,
+    required this.element,
+    required this.onAendern,
+  });
+
+  final PlanElement element;
+  final void Function(double breite, double hoehe) onAendern;
+
+  @override
+  State<_GroesseFelder> createState() => _GroesseFelderState();
+}
+
+class _GroesseFelderState extends State<_GroesseFelder> {
+  late final TextEditingController _breite;
+  late final TextEditingController _hoehe;
+
+  @override
+  void initState() {
+    super.initState();
+    _breite = TextEditingController(
+      text: widget.element.breite.toStringAsFixed(0),
+    );
+    _hoehe = TextEditingController(
+      text: widget.element.hoehe.toStringAsFixed(0),
+    );
+  }
+
+  @override
+  void dispose() {
+    _breite.dispose();
+    _hoehe.dispose();
+    super.dispose();
+  }
+
+  void _uebernehmen() {
+    final breite = double.tryParse(_breite.text.replaceAll(',', '.'));
+    final hoehe = double.tryParse(_hoehe.text.replaceAll(',', '.'));
+    if (breite == null || hoehe == null) return;
+    widget.onAendern(breite, hoehe);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _breite,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Breite',
+              isDense: true,
+            ),
+            onSubmitted: (_) => _uebernehmen(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: _hoehe,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Höhe', isDense: true),
+            onSubmitted: (_) => _uebernehmen(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(onPressed: _uebernehmen, child: const Text('Übernehmen')),
+      ],
     );
   }
 }

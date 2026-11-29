@@ -433,12 +433,12 @@ class _FirmenKopf extends StatelessWidget {
             child: logo == null
                 ? const SizedBox.shrink()
                 : Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: Alignment.topLeft,
                     child: Image.file(
                       File(logo),
-                      height: 100,
+                      height: 80,
                       fit: BoxFit.contain,
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.topLeft,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),

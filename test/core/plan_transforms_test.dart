@@ -118,4 +118,48 @@ void main() {
     expect(ergebnis.y, closeTo(138.5, 0.001));
     expect(ergebnis.hilfslinienY, contains(148.5));
   });
+
+  test('ändert Breite und Höhe unabhängig und behält die Position', () {
+    final original = _element(
+      lokalId: 'gurt',
+      x: 100,
+      y: 50,
+      breite: 120,
+      hoehe: 30,
+    );
+
+    final geaendert = groesseAendern(
+      original,
+      breite: 300,
+      hoehe: 30,
+      plan: _plan,
+    );
+
+    expect(geaendert.breite, 300);
+    expect(geaendert.hoehe, 30);
+    expect(geaendert.x, 100);
+    expect(geaendert.y, 50);
+  });
+
+  test('begrenzt die Größe auf die Planfläche', () {
+    final original = _element(
+      lokalId: 'a',
+      x: 400,
+      y: 280,
+      breite: 40,
+      hoehe: 20,
+    );
+
+    final geaendert = groesseAendern(
+      original,
+      breite: 500,
+      hoehe: 500,
+      plan: _plan,
+    );
+
+    expect(geaendert.breite, 420);
+    expect(geaendert.hoehe, 297);
+    expect(geaendert.x, 0);
+    expect(geaendert.y, 0);
+  });
 }

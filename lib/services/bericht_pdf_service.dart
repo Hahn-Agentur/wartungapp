@@ -79,21 +79,21 @@ class BerichtPdfService {
         ],
         pw.Text(
           'Wartungsbericht - ${bericht.kundeName}',
-          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 4),
         if (bericht.kundeNummer.isNotEmpty)
           pw.Text(
             'Kundennummer: ${bericht.kundeNummer}',
-            style: const pw.TextStyle(fontSize: 12),
+            style: const pw.TextStyle(fontSize: 10),
           ),
         pw.Text(
           'Bereich: ${bericht.bereichName}',
-          style: const pw.TextStyle(fontSize: 12),
+          style: const pw.TextStyle(fontSize: 10),
         ),
         pw.Text(
           'Zeitraum: ${_zeitraum(bericht)}',
-          style: const pw.TextStyle(fontSize: 11),
+          style: const pw.TextStyle(fontSize: 10),
         ),
       ],
     );
@@ -109,12 +109,12 @@ class BerichtPdfService {
               ? pw.SizedBox()
               : pw.Image(
                   pw.MemoryImage(logo),
-                  height: 60,
+                  height: 50,
                   fit: pw.BoxFit.contain,
                   alignment: pw.Alignment.centerLeft,
                 ),
         ),
-        pw.SizedBox(width: 16),
+        pw.SizedBox(width: 40),
         pw.Expanded(
           flex: 1,
           child: pw.Column(
@@ -180,7 +180,7 @@ class BerichtPdfService {
           decoration: const pw.BoxDecoration(color: PdfColors.grey200),
           children: [
             _tabellenZelle('Anlage', kopf: true),
-            _tabellenZelle('Status', kopf: true),
+            _tabellenZelle('Komponenten Status', kopf: true),
           ],
         ),
         for (final anlage in bericht.anlagen)
@@ -411,7 +411,7 @@ class BerichtPdfService {
 
     if (von == null && bis == null) return 'Gesamter Zeitraum';
     if (von != null && bis != null) {
-      return '${formatiereZeitpunkt(von)} – ${formatiereZeitpunkt(bis)}';
+      return 'von ${formatiereZeitpunkt(von)} bis ${formatiereZeitpunkt(bis)}';
     }
     if (von != null) return 'ab ${formatiereZeitpunkt(von)}';
 

@@ -64,6 +64,26 @@ PlanElement skalieren(PlanElement element, double faktor, Anlagenplan plan) {
   return element.copyWith(breite: breite, hoehe: hoehe, x: x, y: y);
 }
 
+/// Ändert Breite/Höhe direkt (unabhängig), behält die Position (linke obere
+/// Ecke) und klemmt alles auf die Planfläche.
+PlanElement groesseAendern(
+  PlanElement element, {
+  required double breite,
+  required double hoehe,
+  required Anlagenplan plan,
+}) {
+  final neueBreite = breite.clamp(10.0, plan.breite).toDouble();
+  final neueHoehe = hoehe.clamp(10.0, plan.hoehe).toDouble();
+
+  final maxX = (plan.breite - neueBreite).clamp(0.0, plan.breite).toDouble();
+  final maxY = (plan.hoehe - neueHoehe).clamp(0.0, plan.hoehe).toDouble();
+
+  final x = element.x.clamp(0.0, maxX).toDouble();
+  final y = element.y.clamp(0.0, maxY).toDouble();
+
+  return element.copyWith(breite: neueBreite, hoehe: neueHoehe, x: x, y: y);
+}
+
 PlanElement kopieren(
   PlanElement element, {
   required String neueLokalId,
