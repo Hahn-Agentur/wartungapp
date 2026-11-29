@@ -432,11 +432,17 @@ class _FirmenKopf extends StatelessWidget {
             flex: 2,
             child: logo == null
                 ? const SizedBox.shrink()
-                : Image.file(
-                    File(logo),
-                    fit: BoxFit.contain,
+                : Align(
                     alignment: Alignment.centerLeft,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    child: FractionallySizedBox(
+                      heightFactor: 0.7,
+                      child: Image.file(
+                        File(logo),
+                        fit: BoxFit.contain,
+                        alignment: Alignment.centerLeft,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
           ),
           const SizedBox(width: 16),

@@ -119,7 +119,7 @@ class BerichtPdfService {
               ? pw.SizedBox()
               : pw.Image(
                   pw.MemoryImage(logo),
-                  height: blockHoehe <= 0 ? 40 : blockHoehe,
+                  height: blockHoehe <= 0 ? 28 : blockHoehe * 0.7,
                   fit: pw.BoxFit.contain,
                   alignment: pw.Alignment.centerLeft,
                 ),
