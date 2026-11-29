@@ -60,8 +60,22 @@ class _VorlageDialogState extends State<VorlageDialog> {
     },
     'steigfoerderer': {
       'primitive': [
-        {'typ': 'linie', 'x1': 0.05, 'y1': 0.78, 'x2': 0.95, 'y2': 0.28},
-        {'typ': 'linie', 'x1': 0.05, 'y1': 0.92, 'x2': 0.95, 'y2': 0.42},
+        {
+          'typ': 'rechteck',
+          'x': 0.04,
+          'y': 0.08,
+          'breite': 0.92,
+          'hoehe': 0.84,
+        },
+        {'typ': 'linie', 'x1': 0.15, 'y1': 0.85, 'x2': 0.85, 'y2': 0.15},
+        {
+          'typ': 'polylinie',
+          'punkte': [
+            {'x': 0.68, 'y': 0.16},
+            {'x': 0.85, 'y': 0.15},
+            {'x': 0.84, 'y': 0.32},
+          ],
+        },
       ],
     },
     'palettenfoerderer': {
@@ -93,14 +107,20 @@ class _VorlageDialogState extends State<VorlageDialog> {
     },
     'hubtisch': {
       'primitive': [
-        {'typ': 'rechteck', 'x': 0.2, 'y': 0.5, 'breite': 0.6, 'hoehe': 0.34},
-        {'typ': 'linie', 'x1': 0.5, 'y1': 0.42, 'x2': 0.5, 'y2': 0.1},
+        {
+          'typ': 'rechteck',
+          'x': 0.04,
+          'y': 0.08,
+          'breite': 0.92,
+          'hoehe': 0.84,
+        },
+        {'typ': 'linie', 'x1': 0.5, 'y1': 0.68, 'x2': 0.5, 'y2': 0.3},
         {
           'typ': 'polylinie',
           'punkte': [
-            {'x': 0.4, 'y': 0.22},
-            {'x': 0.5, 'y': 0.1},
-            {'x': 0.6, 'y': 0.22},
+            {'x': 0.38, 'y': 0.42},
+            {'x': 0.5, 'y': 0.3},
+            {'x': 0.62, 'y': 0.42},
           ],
         },
       ],
@@ -130,27 +150,13 @@ class _VorlageDialogState extends State<VorlageDialog> {
       'primitive': [
         {
           'typ': 'rechteck',
-          'x': 0.14,
-          'y': 0.14,
-          'breite': 0.72,
-          'hoehe': 0.72,
+          'x': 0.04,
+          'y': 0.08,
+          'breite': 0.92,
+          'hoehe': 0.84,
         },
-        {
-          'typ': 'polylinie',
-          'punkte': [
-            {'x': 0.3, 'y': 0.3},
-            {'x': 0.3, 'y': 0.7},
-            {'x': 0.7, 'y': 0.7},
-          ],
-        },
-        {
-          'typ': 'polylinie',
-          'punkte': [
-            {'x': 0.6, 'y': 0.62},
-            {'x': 0.7, 'y': 0.7},
-            {'x': 0.6, 'y': 0.78},
-          ],
-        },
+        {'typ': 'linie', 'x1': 0.3, 'y1': 0.3, 'x2': 0.7, 'y2': 0.7},
+        {'typ': 'linie', 'x1': 0.3, 'y1': 0.7, 'x2': 0.7, 'y2': 0.3},
       ],
     },
     'uebergabeeinheit': {
@@ -177,51 +183,31 @@ class _VorlageDialogState extends State<VorlageDialog> {
     'rollenkurve': {
       'primitive': [
         {
-          'typ': 'polylinie',
-          'punkte': [
-            {'x': 0.9, 'y': 0.18},
-            {'x': 0.6, 'y': 0.18},
-            {'x': 0.35, 'y': 0.32},
-            {'x': 0.2, 'y': 0.56},
-            {'x': 0.2, 'y': 0.9},
-          ],
+          'typ': 'rechteck',
+          'x': 0.04,
+          'y': 0.08,
+          'breite': 0.92,
+          'hoehe': 0.84,
         },
-        {
-          'typ': 'polylinie',
-          'punkte': [
-            {'x': 0.9, 'y': 0.4},
-            {'x': 0.66, 'y': 0.4},
-            {'x': 0.46, 'y': 0.52},
-            {'x': 0.36, 'y': 0.68},
-            {'x': 0.36, 'y': 0.9},
-          ],
-        },
-        {'typ': 'linie', 'x1': 0.78, 'y1': 0.18, 'x2': 0.82, 'y2': 0.4},
-        {'typ': 'linie', 'x1': 0.56, 'y1': 0.22, 'x2': 0.62, 'y2': 0.44},
-        {'typ': 'linie', 'x1': 0.36, 'y1': 0.42, 'x2': 0.48, 'y2': 0.56},
-        {'typ': 'linie', 'x1': 0.24, 'y1': 0.66, 'x2': 0.4, 'y2': 0.72},
+        {'typ': 'kreis', 'cx': 0.5, 'cy': 0.5, 'r': 0.16},
       ],
     },
     'gurtkurve': {
       'primitive': [
         {
-          'typ': 'polylinie',
-          'punkte': [
-            {'x': 0.9, 'y': 0.18},
-            {'x': 0.6, 'y': 0.18},
-            {'x': 0.35, 'y': 0.32},
-            {'x': 0.2, 'y': 0.56},
-            {'x': 0.2, 'y': 0.9},
-          ],
+          'typ': 'rechteck',
+          'x': 0.04,
+          'y': 0.08,
+          'breite': 0.92,
+          'hoehe': 0.84,
         },
         {
           'typ': 'polylinie',
           'punkte': [
-            {'x': 0.9, 'y': 0.4},
-            {'x': 0.66, 'y': 0.4},
-            {'x': 0.46, 'y': 0.52},
-            {'x': 0.36, 'y': 0.68},
-            {'x': 0.36, 'y': 0.9},
+            {'x': 0.5, 'y': 0.32},
+            {'x': 0.34, 'y': 0.66},
+            {'x': 0.66, 'y': 0.66},
+            {'x': 0.5, 'y': 0.32},
           ],
         },
       ],
