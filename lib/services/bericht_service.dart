@@ -56,6 +56,7 @@ class BerichtService {
     return Bericht(
       kundeName: kunde.name,
       bereichName: bereich.name,
+      kundeNummer: kunde.nummer,
       zeitraumVon: zeitraumVon,
       zeitraumBis: zeitraumBis,
       erstelltAm: DateTime.now(),

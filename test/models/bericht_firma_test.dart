@@ -15,6 +15,7 @@ void main() {
     final bericht = Bericht(
       kundeName: 'Kunde',
       bereichName: 'Bereich',
+      kundeNummer: 'K-1001',
       erstelltAm: DateTime(2026, 1, 1),
       firma: firma,
     );
@@ -29,6 +30,7 @@ void main() {
       daten: json,
     );
 
+    expect(wieder.kundeNummer, 'K-1001');
     expect(wieder.firma?.name, 'Muster GmbH');
     expect(wieder.firma?.email, 'info@muster.de');
   });

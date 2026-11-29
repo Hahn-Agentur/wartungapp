@@ -180,30 +180,16 @@ class _BerichtScreenState extends State<BerichtScreen> {
                     const SizedBox(height: 16),
                   ],
                   Text(
-                    'Wartungsbericht',
-                    style: TextStyle(
-                      fontSize: 14,
-                      letterSpacing: 1.5,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    bericht.kundeName,
+                    'Wartungsbericht - ${bericht.kundeName}',
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Bereich: ${bericht.bereichName}',
-                    style: const TextStyle(fontSize: 18),
-                  ),
+                  const SizedBox(height: 8),
+                  Text('Kundennummer: ${bericht.kundeNummer}'),
+                  Text('Bereich: ${bericht.bereichName}'),
                   Text('Zeitraum: $_zeitraum'),
-                  Text(
-                    'Erstellt am: ${formatiereZeitpunkt(bericht.erstelltAm)}',
-                  ),
                   const SizedBox(height: 24),
                   const _Abschnitt(titel: 'Anlagenplan'),
                   const SizedBox(height: 8),
@@ -431,28 +417,32 @@ class _FirmenKopf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final zeilen = <String>[
+    final logo = firma.logoPfad;
+    final kontakt = <String>[
       if (firma.adresse.isNotEmpty) firma.adresse,
       if (firma.telefon.isNotEmpty) 'Tel.: ${firma.telefon}',
       if (firma.email.isNotEmpty) firma.email,
-      if (firma.webseite.isNotEmpty) firma.webseite,
     ];
-
-    final logo = firma.logoPfad;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (logo != null) ...[
-          Image.file(
-            File(logo),
-            height: 54,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          ),
-          const SizedBox(width: 12),
-        ],
         Expanded(
+          flex: 2,
+          child: logo == null
+              ? const SizedBox.shrink()
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: Image.file(
+                    File(logo),
+                    height: 72,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+        ),
+        Expanded(
+          flex: 1,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -465,7 +455,7 @@ class _FirmenKopf extends StatelessWidget {
                     color: Colors.black87,
                   ),
                 ),
-              for (final zeile in zeilen)
+              for (final zeile in kontakt)
                 Text(
                   zeile,
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),

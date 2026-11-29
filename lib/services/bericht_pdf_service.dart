@@ -78,29 +78,21 @@ class BerichtPdfService {
           pw.SizedBox(height: 12),
         ],
         pw.Text(
-          'WARTUNGSBERICHT',
-          style: const pw.TextStyle(
-            fontSize: 10,
-            letterSpacing: 1.5,
-            color: PdfColors.grey600,
-          ),
+          'Wartungsbericht - ${bericht.kundeName}',
+          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 4),
-        pw.Text(
-          bericht.kundeName,
-          style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 2),
+        if (bericht.kundeNummer.isNotEmpty)
+          pw.Text(
+            'Kundennummer: ${bericht.kundeNummer}',
+            style: const pw.TextStyle(fontSize: 12),
+          ),
         pw.Text(
           'Bereich: ${bericht.bereichName}',
-          style: const pw.TextStyle(fontSize: 13),
+          style: const pw.TextStyle(fontSize: 12),
         ),
         pw.Text(
           'Zeitraum: ${_zeitraum(bericht)}',
-          style: const pw.TextStyle(fontSize: 11),
-        ),
-        pw.Text(
-          'Erstellt am: ${formatiereZeitpunkt(bericht.erstelltAm)}',
           style: const pw.TextStyle(fontSize: 11),
         ),
       ],
@@ -108,26 +100,24 @@ class BerichtPdfService {
   }
 
   pw.Widget _firmaKopf(Firmendaten? firma, Uint8List? logo) {
-    final zeilen = <String>[
-      if (firma != null && firma.adresse.isNotEmpty) firma.adresse,
-      if (firma != null && firma.telefon.isNotEmpty) 'Tel.: ${firma.telefon}',
-      if (firma != null && firma.email.isNotEmpty) firma.email,
-      if (firma != null && firma.webseite.isNotEmpty) firma.webseite,
-    ];
-
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        if (logo != null) ...[
-          pw.Image(
-            pw.MemoryImage(logo),
-            width: 54,
-            height: 54,
-            fit: pw.BoxFit.contain,
-          ),
-          pw.SizedBox(width: 12),
-        ],
         pw.Expanded(
+          flex: 2,
+          child: logo == null
+              ? pw.SizedBox()
+              : pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Image(
+                    pw.MemoryImage(logo),
+                    height: 64,
+                    fit: pw.BoxFit.contain,
+                  ),
+                ),
+        ),
+        pw.Expanded(
+          flex: 1,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -139,9 +129,25 @@ class BerichtPdfService {
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-              for (final zeile in zeilen)
+              if (firma != null && firma.adresse.isNotEmpty)
                 pw.Text(
-                  zeile,
+                  firma.adresse,
+                  style: const pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              if (firma != null && firma.telefon.isNotEmpty)
+                pw.Text(
+                  'Tel.: ${firma.telefon}',
+                  style: const pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              if (firma != null && firma.email.isNotEmpty)
+                pw.Text(
+                  firma.email,
                   style: const pw.TextStyle(
                     fontSize: 9,
                     color: PdfColors.grey700,

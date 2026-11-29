@@ -5,6 +5,7 @@ class Bericht {
     this.id,
     required this.kundeName,
     required this.bereichName,
+    this.kundeNummer = '',
     this.zeitraumVon,
     this.zeitraumBis,
     required this.erstelltAm,
@@ -18,6 +19,7 @@ class Bericht {
   final int? id;
   final String kundeName;
   final String bereichName;
+  final String kundeNummer;
   final DateTime? zeitraumVon;
   final DateTime? zeitraumBis;
   final DateTime erstelltAm;
@@ -31,6 +33,7 @@ class Bericht {
 
   Map<String, dynamic> toJson() {
     return {
+      'kundeNummer': kundeNummer,
       'firma': firma?.toJson(),
       'planBreite': planBreite,
       'planHoehe': planHoehe,
@@ -53,6 +56,7 @@ class Bericht {
       id: id,
       kundeName: kundeName,
       bereichName: bereichName,
+      kundeNummer: _text(daten['kundeNummer']),
       zeitraumVon: zeitraumVon,
       zeitraumBis: zeitraumBis,
       erstelltAm: erstelltAm,
