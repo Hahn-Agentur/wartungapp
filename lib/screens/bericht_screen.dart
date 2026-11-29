@@ -344,7 +344,8 @@ class _KomponenteZeile extends StatelessWidget {
               komponente.beschreibung,
               style: TextStyle(color: Colors.grey[700], fontSize: 13),
             ),
-          if (komponente.letzteBemerkung != null)
+          if (komponente.letzteBemerkung != null &&
+              komponenteIstAuffaellig(komponente.status))
             Text(
               'Letzte Bemerkung: ${komponente.letzteBemerkung} '
               '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',

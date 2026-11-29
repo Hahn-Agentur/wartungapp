@@ -293,7 +293,8 @@ class BerichtPdfService {
                 ),
               ),
             ),
-          if (komponente.letzteBemerkung != null)
+          if (komponente.letzteBemerkung != null &&
+              komponenteIstAuffaellig(komponente.status))
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 2),
               child: pw.Text(

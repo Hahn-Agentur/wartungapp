@@ -36,3 +36,8 @@ KomponentenStatus? komponentenStatusAusApi(String? apiWert) {
     _ => null,
   };
 }
+
+/// Ob eine Komponente einen problematischen Status hat
+/// (in Beobachtung oder nicht in Ordnung).
+bool komponenteIstAuffaellig(String status) =>
+    status == 'inBeobachtung' || status == 'nichtInOrdnung';

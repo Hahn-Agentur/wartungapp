@@ -21,6 +21,7 @@ import 'package:wartungs_app/providers/komponenten_foto_provider.dart';
 import 'package:wartungs_app/providers/server_provider.dart';
 import 'package:wartungs_app/screens/anlagen_screen.dart';
 import 'package:wartungs_app/screens/berichte_screen.dart';
+import 'package:wartungs_app/screens/bericht_screen.dart';
 import 'package:wartungs_app/screens/dashboard_screen.dart';
 import 'package:wartungs_app/screens/einstellungen_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
@@ -440,6 +441,47 @@ void main() {
     expect(find.text('Länge'), findsOneWidget);
     expect(find.text('Durchmesser'), findsOneWidget);
     expect(find.text('Werkstoff'), findsOneWidget);
+  });
+
+  testWidgets('Bericht zeigt letzte Bemerkung nur bei Beobachtung/Störung', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    BerichtKomponente komp(String status) => BerichtKomponente(
+      id: 'k-$status',
+      name: 'Welle',
+      nummer: 'K-1',
+      stueckzahl: 1,
+      beschreibung: '',
+      status: status,
+      letzteBemerkung: 'Defekt',
+      letzteBemerkungAm: DateTime(2026, 1, 1),
+    );
+
+    final bericht = Bericht(
+      kundeName: 'Kunde',
+      bereichName: 'Bereich',
+      erstelltAm: DateTime(2026, 1, 1),
+      anlagen: [
+        BerichtAnlage(
+          id: 'a-1',
+          name: 'Presse',
+          nummer: 'A-1',
+          typ: 'Presse',
+          status: 'nichtInOrdnung',
+          komponenten: [komp('inOrdnung'), komp('nichtInOrdnung')],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp(home: BerichtScreen(bericht: bericht)));
+    await tester.pumpAndSettle();
+
+    // Nur die problematische Komponente zeigt die letzte Bemerkung.
+    expect(find.textContaining('Letzte Bemerkung'), findsOneWidget);
   });
 
   testWidgets('Admin bearbeitet eine Anlage über den Dialog', (tester) async {
