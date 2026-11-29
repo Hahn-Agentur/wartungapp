@@ -357,7 +357,11 @@ class _KomponenteZeile extends StatelessWidget {
             Text(
               'Letzte Bemerkung: ${komponente.letzteBemerkung} '
               '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
-              style: TextStyle(color: Colors.grey[700], fontSize: 13),
+              style: TextStyle(
+                color: Colors.grey[700],
+                fontSize: 13,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           if (komponente.fotos.isNotEmpty)
             Padding(
