@@ -21,6 +21,7 @@ import 'package:wartungs_app/providers/server_provider.dart';
 import 'package:wartungs_app/screens/anlagen_screen.dart';
 import 'package:wartungs_app/screens/berichte_screen.dart';
 import 'package:wartungs_app/screens/dashboard_screen.dart';
+import 'package:wartungs_app/screens/einstellungen_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
 import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
@@ -1033,6 +1034,53 @@ void main() {
     expect(find.text('Komponente hinzufügen'), findsOneWidget);
     expect(find.textContaining('Motor'), findsWidgets);
     expect(find.textContaining('Antriebskette'), findsWidgets);
+  });
+
+  testWidgets('Admin speichert Firmendaten in den Einstellungen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Einstellungen'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Firmendaten'), findsOneWidget);
+
+    final felder = find.descendant(
+      of: find.byType(EinstellungenScreen),
+      matching: find.byType(TextField),
+    );
+
+    await tester.enterText(felder.at(0), 'Muster GmbH');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Firmendaten gespeichert.'), findsOneWidget);
   });
 
   testWidgets('Admin sieht den Vorlagen-Tab', (tester) async {

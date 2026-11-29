@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/format.dart';
 import '../models/bericht.dart';
+import '../models/firmendaten.dart';
 
 class BerichtPdfService {
   const BerichtPdfService();
@@ -13,6 +14,7 @@ class BerichtPdfService {
   Future<Uint8List> erstelle(Bericht bericht, {Uint8List? planBild}) async {
     final dokument = pw.Document();
     final fotoBytes = await _ladeFotoBytes(bericht);
+    final logoBytes = await _ladeLogoBytes(bericht.firma?.logoPfad);
     final planBreite = PdfPageFormat.a4.width - 64;
     final planVerhaeltnis = bericht.planBreite <= 0
         ? 1.0
@@ -30,7 +32,7 @@ class BerichtPdfService {
           ),
         ),
         build: (context) => [
-          _kopf(bericht),
+          _kopf(bericht, logoBytes),
           pw.SizedBox(height: 16),
           if (planBild != null) ...[
             _abschnitt('Anlagenplan'),
@@ -62,10 +64,19 @@ class BerichtPdfService {
     return dokument.save();
   }
 
-  pw.Widget _kopf(Bericht bericht) {
+  pw.Widget _kopf(Bericht bericht, Uint8List? logoBytes) {
+    final firma = bericht.firma;
+    final hatFirma = firma != null && !firma.istLeer;
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
+        if (hatFirma || logoBytes != null) ...[
+          _firmaKopf(firma, logoBytes),
+          pw.SizedBox(height: 12),
+          pw.Divider(color: PdfColors.grey400, height: 1),
+          pw.SizedBox(height: 12),
+        ],
         pw.Text(
           'WARTUNGSBERICHT',
           style: const pw.TextStyle(
@@ -91,6 +102,53 @@ class BerichtPdfService {
         pw.Text(
           'Erstellt am: ${formatiereZeitpunkt(bericht.erstelltAm)}',
           style: const pw.TextStyle(fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _firmaKopf(Firmendaten? firma, Uint8List? logo) {
+    final zeilen = <String>[
+      if (firma != null && firma.adresse.isNotEmpty) firma.adresse,
+      if (firma != null && firma.telefon.isNotEmpty) 'Tel.: ${firma.telefon}',
+      if (firma != null && firma.email.isNotEmpty) firma.email,
+      if (firma != null && firma.webseite.isNotEmpty) firma.webseite,
+    ];
+
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        if (logo != null) ...[
+          pw.Image(
+            pw.MemoryImage(logo),
+            width: 54,
+            height: 54,
+            fit: pw.BoxFit.contain,
+          ),
+          pw.SizedBox(width: 12),
+        ],
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              if (firma != null && firma.name.isNotEmpty)
+                pw.Text(
+                  firma.name,
+                  style: pw.TextStyle(
+                    fontSize: 14,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              for (final zeile in zeilen)
+                pw.Text(
+                  zeile,
+                  style: const pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -326,6 +384,20 @@ class BerichtPdfService {
     }
 
     return ergebnis;
+  }
+
+  Future<Uint8List?> _ladeLogoBytes(String? pfad) async {
+    if (pfad == null || pfad.isEmpty) return null;
+
+    try {
+      final datei = File(pfad);
+      if (!await datei.exists()) return null;
+
+      final bytes = await datei.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   String _zeitraum(Bericht bericht) {

@@ -3,6 +3,7 @@ import '../models/anlagen_komponente.dart';
 import '../models/anlagenplan.dart';
 import '../models/bereich.dart';
 import '../models/bericht.dart';
+import '../models/firmendaten.dart';
 import '../models/kunde.dart';
 import '../models/plan_element.dart';
 import '../models/wartungs_historie_eintrag.dart';
@@ -20,6 +21,7 @@ class BerichtService {
     DateTime? zeitraumVon,
     DateTime? zeitraumBis,
     bool komponentenAnhaenge = true,
+    Firmendaten? firma,
   }) {
     final anlagen = [
       for (final anlage in bereich.anlagen)
@@ -57,6 +59,7 @@ class BerichtService {
       zeitraumVon: zeitraumVon,
       zeitraumBis: zeitraumBis,
       erstelltAm: DateTime.now(),
+      firma: firma,
       planBreite: plan?.breite ?? 420,
       planHoehe: plan?.hoehe ?? 297,
       planElemente: planSnapshot,

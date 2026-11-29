@@ -1,3 +1,5 @@
+import 'firmendaten.dart';
+
 class Bericht {
   const Bericht({
     this.id,
@@ -6,6 +8,7 @@ class Bericht {
     this.zeitraumVon,
     this.zeitraumBis,
     required this.erstelltAm,
+    this.firma,
     this.planBreite = 420,
     this.planHoehe = 297,
     this.planElemente = const [],
@@ -18,6 +21,9 @@ class Bericht {
   final DateTime? zeitraumVon;
   final DateTime? zeitraumBis;
   final DateTime erstelltAm;
+
+  /// Firmendaten (Snapshot beim Erstellen des Berichts).
+  final Firmendaten? firma;
   final double planBreite;
   final double planHoehe;
   final List<BerichtPlanElement> planElemente;
@@ -25,6 +31,7 @@ class Bericht {
 
   Map<String, dynamic> toJson() {
     return {
+      'firma': firma?.toJson(),
       'planBreite': planBreite,
       'planHoehe': planHoehe,
       'planElemente': [for (final element in planElemente) element.toJson()],
@@ -41,6 +48,7 @@ class Bericht {
     required DateTime erstelltAm,
     required Map<String, dynamic> daten,
   }) {
+    final firmaDaten = daten['firma'];
     return Bericht(
       id: id,
       kundeName: kundeName,
@@ -48,6 +56,9 @@ class Bericht {
       zeitraumVon: zeitraumVon,
       zeitraumBis: zeitraumBis,
       erstelltAm: erstelltAm,
+      firma: firmaDaten is Map<String, dynamic>
+          ? Firmendaten.ausJson(firmaDaten)
+          : null,
       planBreite: _zahl(daten['planBreite'], 420),
       planHoehe: _zahl(daten['planHoehe'], 297),
       planElemente: [

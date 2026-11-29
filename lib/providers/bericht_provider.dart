@@ -12,6 +12,7 @@ import '../services/bericht_service.dart';
 import '../services/historie_mapper.dart';
 import 'anlagenplan_provider.dart';
 import 'auth_provider.dart';
+import 'firmendaten_provider.dart';
 import 'kunden_provider.dart';
 
 final berichtServiceProvider = Provider<BerichtService>(
@@ -111,6 +112,7 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
             zeitraumVon: vonNormalisiert,
             zeitraumBis: bisNormalisiert,
             komponentenAnhaenge: komponentenAnhaenge,
+            firma: ref.read(firmendatenProvider).value,
           );
 
       await _db.berichtSpeichern(

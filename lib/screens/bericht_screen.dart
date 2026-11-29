@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -9,6 +10,7 @@ import 'package:printing/printing.dart';
 import '../core/status_farben.dart';
 import '../core/format.dart';
 import '../models/bericht.dart';
+import '../models/firmendaten.dart';
 import '../models/komponenten_foto.dart';
 import '../services/bericht_pdf_service.dart';
 import '../widgets/bericht_foto_kachel.dart';
@@ -171,6 +173,12 @@ class _BerichtScreenState extends State<BerichtScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (bericht.firma != null && !bericht.firma!.istLeer) ...[
+                    _FirmenKopf(firma: bericht.firma!),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                  ],
                   Text(
                     'Wartungsbericht',
                     style: TextStyle(
@@ -413,5 +421,59 @@ class _StatusChip extends StatelessWidget {
     }
 
     return StatusAnzeige(status: komponentenStatus);
+  }
+}
+
+class _FirmenKopf extends StatelessWidget {
+  const _FirmenKopf({required this.firma});
+
+  final Firmendaten firma;
+
+  @override
+  Widget build(BuildContext context) {
+    final zeilen = <String>[
+      if (firma.adresse.isNotEmpty) firma.adresse,
+      if (firma.telefon.isNotEmpty) 'Tel.: ${firma.telefon}',
+      if (firma.email.isNotEmpty) firma.email,
+      if (firma.webseite.isNotEmpty) firma.webseite,
+    ];
+
+    final logo = firma.logoPfad;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (logo != null) ...[
+          Image.file(
+            File(logo),
+            height: 54,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+          const SizedBox(width: 12),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (firma.name.isNotEmpty)
+                Text(
+                  firma.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+              for (final zeile in zeilen)
+                Text(
+                  zeile,
+                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
