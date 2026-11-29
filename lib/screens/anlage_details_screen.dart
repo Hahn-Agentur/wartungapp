@@ -352,25 +352,6 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
     return findeAnlage(kunden, widget.anlagenId)?.anlage;
   }
 
-  Future<void> _qrCodeAnzeigen() async {
-    final anlage = _aktuelleAnlage();
-    final id = anlage?.id;
-
-    if (anlage == null || id == null) return;
-
-    final basis = ref.read(qrBasisUrlProvider).value ?? qrBasisUrlStandard;
-    final link = anlagenQrLink(basisUrl: basis, anlagenId: id);
-
-    await showDialog<void>(
-      context: context,
-      builder: (context) => QrAnzeigeDialog(
-        titel: anlage.name,
-        untertitel: anlage.nummer,
-        link: link,
-      ),
-    );
-  }
-
   Widget _fotoPlatzhalter() {
     final scheme = Theme.of(context).colorScheme;
 
@@ -432,6 +413,8 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
   Widget build(BuildContext context) {
     final kundenAsync = ref.watch(kundenProvider);
     final benutzer = ref.watch(aktuellerBenutzerProvider);
+    final qrBasisUrl =
+        ref.watch(qrBasisUrlProvider).value ?? qrBasisUrlStandard;
     final istAdmin = benutzer?.istAdmin ?? false;
     final istTechniker = benutzer?.rolle == BenutzerRolle.techniker;
     final darfBearbeiten = istAdmin || istTechniker;
@@ -458,12 +441,12 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
 
         return _Inhalt(
           anlage: eintrag.anlage,
+          qrBasisUrl: qrBasisUrl,
           darfBearbeiten: darfBearbeiten,
           darfLoeschen: (komponente) =>
               istAdmin ||
               (istTechniker && komponente.erstelltVon == benutzerId),
           anlagenFoto: _anlagenFoto,
-          onQrCode: _qrCodeAnzeigen,
           komponenteHinzufuegen: _komponenteHinzufuegen,
           komponenteBearbeiten: _komponenteBearbeiten,
           komponenteStatusAendern: _komponenteStatusAendern,
@@ -479,10 +462,10 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
 class _Inhalt extends StatelessWidget {
   const _Inhalt({
     required this.anlage,
+    required this.qrBasisUrl,
     required this.darfBearbeiten,
     required this.darfLoeschen,
     required this.anlagenFoto,
-    required this.onQrCode,
     required this.komponenteHinzufuegen,
     required this.komponenteBearbeiten,
     required this.komponenteStatusAendern,
@@ -495,7 +478,7 @@ class _Inhalt extends StatelessWidget {
   final bool darfBearbeiten;
   final bool Function(AnlagenKomponente komponente) darfLoeschen;
   final Widget Function(Anlage anlage) anlagenFoto;
-  final VoidCallback onQrCode;
+  final String qrBasisUrl;
   final VoidCallback komponenteHinzufuegen;
   final void Function(AnlagenKomponente komponente) komponenteBearbeiten;
   final void Function(AnlagenKomponente komponente) komponenteStatusAendern;
@@ -503,6 +486,28 @@ class _Inhalt extends StatelessWidget {
   final void Function(AnlagenKomponente komponente) komponenteFotoHinzufuegen;
   final void Function(AnlagenKomponente komponente, KomponentenFoto foto)
   komponenteFotoOeffnen;
+
+  void _qrCodeAnzeigen(BuildContext context) {
+    final id = anlage.id;
+
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('QR-Code nicht möglich: Anlage ohne ID.')),
+      );
+      return;
+    }
+
+    final link = anlagenQrLink(basisUrl: qrBasisUrl, anlagenId: id);
+
+    showDialog<void>(
+      context: context,
+      builder: (context) => QrAnzeigeDialog(
+        titel: anlage.name,
+        untertitel: anlage.nummer,
+        link: link,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -513,7 +518,7 @@ class _Inhalt extends StatelessWidget {
           IconButton(
             tooltip: 'QR-Code',
             icon: const Icon(Icons.qr_code_2),
-            onPressed: onQrCode,
+            onPressed: () => _qrCodeAnzeigen(context),
           ),
         ],
       ),
@@ -522,9 +527,25 @@ class _Inhalt extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              anlage.name,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    anlage.name,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                FilledButton.tonalIcon(
+                  onPressed: () => _qrCodeAnzeigen(context),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: const Text('QR-Code anzeigen'),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             Card(

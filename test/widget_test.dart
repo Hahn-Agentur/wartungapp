@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:wartungs_app/core/database/app_database.dart';
 import 'package:wartungs_app/core/orientation.dart';
 import 'package:wartungs_app/core/database/database_provider.dart';
@@ -24,6 +25,7 @@ import 'package:wartungs_app/screens/dashboard_screen.dart';
 import 'package:wartungs_app/screens/einstellungen_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
+import 'package:wartungs_app/widgets/dialogs/qr_anzeige_dialog.dart';
 import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
 import 'package:wartungs_app/widgets/foto_vorschau_dialog.dart';
 
@@ -324,6 +326,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Anlagenkomponenten'), findsOneWidget);
+  });
+
+  testWidgets('zeigt den QR-Code einer Anlage', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Kunden'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muster Industrie GmbH'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Produktion'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hydraulikpresse'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'QR-Code anzeigen'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QrAnzeigeDialog), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
   });
 
   testWidgets('Admin bearbeitet eine Anlage über den Dialog', (tester) async {
