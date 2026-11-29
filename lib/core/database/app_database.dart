@@ -240,6 +240,76 @@ class AppDatabase extends _$AppDatabase {
 
     return neueId;
   }
+
+  // ----------------------------------------------------------
+  // SYNC-CACHE (Snapshot + Cursor)
+  // ----------------------------------------------------------
+
+  static const _syncSnapshotKey = 'sync_snapshot';
+  static const _syncCursorKey = 'sync_cursor';
+
+  Future<String?> syncSnapshotLesen() => metaLesen(_syncSnapshotKey);
+
+  Future<void> syncSnapshotSchreiben(String json) =>
+      metaSchreiben(_syncSnapshotKey, json);
+
+  Future<int?> syncCursorLesen() async {
+    final wert = await metaLesen(_syncCursorKey);
+    return wert == null ? null : int.tryParse(wert);
+  }
+
+  Future<void> syncCursorSchreiben(int cursor) =>
+      metaSchreiben(_syncCursorKey, '$cursor');
+
+  // ----------------------------------------------------------
+  // OUTBOX (ausstehende Änderungen)
+  // ----------------------------------------------------------
+
+  Future<int> outboxHinzufuegen(OutboxEntriesCompanion eintrag) {
+    return into(outboxEntries).insert(eintrag);
+  }
+
+  Future<List<OutboxEntry>> outboxLaden() {
+    return (select(
+      outboxEntries,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+  }
+
+  Future<void> outboxLoeschen(int id) {
+    return (delete(outboxEntries)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<int> outboxAnzahl() async {
+    final anzahl = outboxEntries.id.count();
+    final abfrage = selectOnly(outboxEntries)..addColumns([anzahl]);
+    final zeile = await abfrage.getSingle();
+    return zeile.read(anzahl) ?? 0;
+  }
+
+  // ----------------------------------------------------------
+  // SYNC-KONFLIKTE
+  // ----------------------------------------------------------
+
+  Future<int> konfliktHinzufuegen(SyncConflictsCompanion eintrag) {
+    return into(syncConflicts).insert(eintrag);
+  }
+
+  Future<List<SyncConflict>> konflikteLaden() {
+    return (select(
+      syncConflicts,
+    )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
+  }
+
+  Future<int> konfliktAnzahl() async {
+    final anzahl = syncConflicts.id.count();
+    final abfrage = selectOnly(syncConflicts)..addColumns([anzahl]);
+    final zeile = await abfrage.getSingle();
+    return zeile.read(anzahl) ?? 0;
+  }
+
+  Future<void> konfliktLoeschen(int id) {
+    return (delete(syncConflicts)..where((t) => t.id.equals(id))).go();
+  }
 }
 
 LazyDatabase _openConnection() {

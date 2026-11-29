@@ -43,7 +43,7 @@ class _FehlschlagenderSnapshotApiClient extends FakeApiClient {
   Future<Map<String, dynamic>> snapshot() async {
     _aufrufe++;
     if (_aufrufe > 1) {
-      throw const ApiException(0, 'Netzwerkfehler');
+      throw const ApiException(500, 'Serverfehler');
     }
     return super.snapshot();
   }

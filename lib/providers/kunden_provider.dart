@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -16,9 +17,11 @@ import '../services/anlagen_foto_service.dart';
 import '../services/api_client.dart';
 import '../services/komponenten_foto_service.dart';
 import '../services/master_data_mapper.dart';
+import '../services/sync_service.dart';
 import 'anlagen_foto_provider.dart';
 import 'auth_provider.dart';
 import 'komponenten_foto_provider.dart';
+import 'sync_service_provider.dart';
 
 final kundenProvider = AsyncNotifierProvider<KundenNotifier, List<Kunde>>(
   KundenNotifier.new,
@@ -34,6 +37,15 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   AppDatabase get _db => ref.read(appDatabaseProvider);
 
+  SyncService get _sync => ref.read(syncServiceProvider);
+
+  /// Meldet abgelehnte Sync-Operationen als Fehler (z. B. fehlende Rechte).
+  void _pruefe(SyncErgebnis ergebnis) {
+    if (ergebnis.status == SyncStatus.rejected) {
+      throw ApiException(0, ergebnis.message ?? 'Aktion abgelehnt');
+    }
+  }
+
   List<Kunde> get _kunden => state.value ?? const [];
 
   @override
@@ -42,12 +54,21 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
     if (benutzer == null) return const [];
 
+    // Ausstehende Änderungen best-effort nachsenden (Offline: bleibt gemerkt).
+    try {
+      await _sync.flushen();
+    } catch (_) {
+      // Fehler beim Flushen dürfen das Laden nicht verhindern.
+    }
+
     return _lade();
   }
 
   Future<List<Kunde>> _lade() async {
-    final snapshot = await _api.snapshot();
-    final kunden = kundenAusSnapshot(snapshot);
+    final snapshot = await _ladeSnapshot();
+    final outbox = await _db.outboxLaden();
+    final mitLokal = _wendeOutboxAn(snapshot, outbox);
+    final kunden = kundenAusSnapshot(mitLokal);
     final fotoPfade = await _fotoService.ladePfade();
 
     final bekannteKomponentenIds = <String>{
@@ -59,7 +80,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     };
 
     final komponentenFotos = await _synchronisiereFotos(
-      snapshot['fotos'],
+      mitLokal['fotos'],
       bekannteKomponentenIds,
     );
 
@@ -91,6 +112,24 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
           ],
         ),
     ];
+  }
+
+  Future<Map<String, dynamic>> _ladeSnapshot() async {
+    try {
+      final snapshot = await _api.snapshot();
+      await _db.syncSnapshotSchreiben(jsonEncode(snapshot));
+      return snapshot;
+    } on ApiException catch (fehler) {
+      // Nur echte Offline-/Netzfehler (Status 0) fallen auf den Cache zurück.
+      if (fehler.statusCode != 0) rethrow;
+
+      final cache = await _db.syncSnapshotLesen();
+      final daten = cache == null ? null : jsonDecode(cache);
+
+      if (daten is Map<String, dynamic>) return daten;
+
+      rethrow;
+    }
   }
 
   Anlage _anlageMitLokalenDaten(
@@ -303,6 +342,12 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final vorher = state;
 
     try {
+      try {
+        await _sync.flushen();
+      } catch (_) {
+        // Offline/Fehler: ausstehende Änderungen bleiben gemerkt.
+      }
+
       state = AsyncData(await _lade());
       return null;
     } catch (fehler) {
@@ -316,19 +361,41 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   // ----------------------------------------------------------
 
   Future<void> kundeHinzufuegen(Kunde kunde) async {
-    final antwort = await _api.postJson('/api/kunden', kundeZuApi(kunde));
-    final neuerKunde = kundeAusApi(antwort);
+    final id = const Uuid().v4();
+    final payload = kundeZuApi(kunde);
+
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'kunde',
+      operation: 'create',
+      entityId: id,
+      payload: payload,
+    );
+    _pruefe(ergebnis);
+
+    final neuerKunde = kundeAusApi(
+      ergebnis.serverPayload ?? {'id': id, ...payload},
+    );
     state = AsyncData([..._kunden, neuerKunde]);
   }
 
   Future<void> kundeBearbeiten(String kundenId, Kunde kunde) async {
     final eintrag = _kundeMitId(kundenId);
-
-    final antwort = await _api.patchJson(
-      '/api/kunden/$kundenId',
-      kundePatchZuApi(kunde.copyWith(revision: eintrag.kunde.revision)),
+    final payload = kundePatchZuApi(
+      kunde.copyWith(revision: eintrag.kunde.revision),
     );
-    final aktualisiert = kundeAusApi(antwort);
+
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'kunde',
+      operation: 'update',
+      entityId: kundenId,
+      baseRevision: eintrag.kunde.revision,
+      payload: payload,
+    );
+    _pruefe(ergebnis);
+
+    final aktualisiert = kundeAusApi(
+      ergebnis.serverPayload ?? {'id': kundenId, ...payload},
+    );
 
     _ersetzeKunde(
       eintrag.index,
@@ -355,7 +422,12 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
           for (final komponente in anlage.komponenten) komponente.id,
     ];
 
-    await _api.delete('/api/kunden/$kundenId');
+    final loeschErgebnis = await _sync.ausfuehren(
+      entity: 'kunde',
+      operation: 'delete',
+      entityId: kundenId,
+    );
+    _pruefe(loeschErgebnis);
 
     for (final foto in anlagenFotos) {
       await _entferneFotoQuietly(foto.id, foto.pfad);
@@ -373,12 +445,20 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   Future<void> bereichHinzufuegen(String kundenId, Bereich bereich) async {
     final eintrag = _kundeMitId(kundenId);
+    final id = const Uuid().v4();
+    final payload = bereichZuApi(kundenId, bereich);
 
-    final antwort = await _api.postJson(
-      '/api/bereiche',
-      bereichZuApi(kundenId, bereich),
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'bereich',
+      operation: 'create',
+      entityId: id,
+      payload: payload,
     );
-    final neuerBereich = bereichAusApi(antwort);
+    _pruefe(ergebnis);
+
+    final neuerBereich = bereichAusApi(
+      ergebnis.serverPayload ?? {'id': id, ...payload},
+    );
 
     _ersetzeKunde(
       eintrag.index,
@@ -390,12 +470,22 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   Future<void> bereichBearbeiten(String bereichId, Bereich bereich) async {
     final eintrag = _bereichMitId(bereichId);
-
-    final antwort = await _api.patchJson(
-      '/api/bereiche/$bereichId',
-      bereichPatchZuApi(bereich.copyWith(revision: eintrag.bereich.revision)),
+    final payload = bereichPatchZuApi(
+      bereich.copyWith(revision: eintrag.bereich.revision),
     );
-    final aktualisiert = bereichAusApi(antwort);
+
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'bereich',
+      operation: 'update',
+      entityId: bereichId,
+      baseRevision: eintrag.bereich.revision,
+      payload: payload,
+    );
+    _pruefe(ergebnis);
+
+    final aktualisiert = bereichAusApi(
+      ergebnis.serverPayload ?? {'id': bereichId, ...payload},
+    );
 
     _ersetzeBereich(
       eintrag.kundenIndex,
@@ -428,7 +518,12 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
         for (final komponente in anlage.komponenten) komponente.id,
     ];
 
-    await _api.delete('/api/bereiche/$bereichId');
+    final loeschErgebnis = await _sync.ausfuehren(
+      entity: 'bereich',
+      operation: 'delete',
+      entityId: bereichId,
+    );
+    _pruefe(loeschErgebnis);
 
     for (final foto in anlagenFotos) {
       await _entferneFotoQuietly(foto.id, foto.pfad);
@@ -446,12 +541,20 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   Future<Anlage> anlageHinzufuegen(String bereichId, Anlage anlage) async {
     final eintrag = _bereichMitId(bereichId);
+    final id = const Uuid().v4();
+    final payload = anlageZuApi(bereichId, anlage);
 
-    final antwort = await _api.postJson(
-      '/api/anlagen',
-      anlageZuApi(bereichId, anlage),
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'anlage',
+      operation: 'create',
+      entityId: id,
+      payload: payload,
     );
-    final neueAnlage = anlageAusApi(antwort);
+    _pruefe(ergebnis);
+
+    final neueAnlage = anlageAusApi(
+      ergebnis.serverPayload ?? {'id': id, ...payload},
+    );
 
     _ersetzeBereich(
       eintrag.kundenIndex,
@@ -467,7 +570,13 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   Future<void> anlageLoeschen(String anlagenId) async {
     final eintrag = _anlageMitId(anlagenId);
 
-    await _api.delete('/api/anlagen/$anlagenId');
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'anlage',
+      operation: 'delete',
+      entityId: anlagenId,
+    );
+    _pruefe(ergebnis);
+
     await _entferneFotoQuietly(anlagenId, eintrag.anlage.fotoPfad);
     await _entferneFotosFuerKomponenten([
       for (final komponente in eintrag.anlage.komponenten) komponente.id,
@@ -485,14 +594,24 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   Future<void> anlageBearbeiten(String anlagenId, Anlage anlage) async {
     final eintrag = _anlageMitId(anlagenId);
-
-    final antwort = await _api.patchJson(
-      '/api/anlagen/$anlagenId',
-      anlagePatchZuApi(anlage.copyWith(revision: eintrag.anlage.revision)),
+    final payload = anlagePatchZuApi(
+      anlage.copyWith(revision: eintrag.anlage.revision),
     );
-    final aktualisiert = anlageAusApi(antwort);
 
-    // Komponenten und das lokale Foto sind nicht Teil der PATCH-Antwort.
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'anlage',
+      operation: 'update',
+      entityId: anlagenId,
+      baseRevision: eintrag.anlage.revision,
+      payload: payload,
+    );
+    _pruefe(ergebnis);
+
+    final aktualisiert = anlageAusApi(
+      ergebnis.serverPayload ?? {'id': anlagenId, ...payload},
+    );
+
+    // Komponenten und das lokale Foto sind nicht Teil der Antwort.
     final zusammengefuehrt = aktualisiert.copyWith(
       id: aktualisiert.id ?? eintrag.anlage.id,
       bereicheId: aktualisiert.bereicheId ?? eintrag.anlage.bereicheId,
@@ -542,12 +661,20 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     AnlagenKomponente komponente,
   ) async {
     final eintrag = _anlageMitId(anlagenId);
+    final id = const Uuid().v4();
+    final payload = komponenteZuApi(anlagenId, komponente);
 
-    final antwort = await _api.postJson(
-      '/api/komponenten',
-      komponenteZuApi(anlagenId, komponente),
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'komponente',
+      operation: 'create',
+      entityId: id,
+      payload: payload,
     );
-    final neueKomponente = komponenteAusApi(antwort);
+    _pruefe(ergebnis);
+
+    final neueKomponente = komponenteAusApi(
+      ergebnis.serverPayload ?? {'id': id, ...payload},
+    );
 
     _ersetzeAnlage(
       eintrag.kundenIndex,
@@ -566,14 +693,23 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     AnlagenKomponente komponente,
   ) async {
     final eintrag = _komponenteMitId(komponentenId);
-
-    final antwort = await _api.patchJson(
-      '/api/komponenten/$komponentenId',
-      komponentePatchZuApi(
-        komponente.copyWith(revision: eintrag.komponente.revision),
-      ),
+    final payload = komponentePatchZuApi(
+      komponente.copyWith(revision: eintrag.komponente.revision),
     );
-    final server = komponenteAusApi(antwort);
+
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'komponente',
+      operation: 'update',
+      entityId: komponentenId,
+      baseRevision: eintrag.komponente.revision,
+      payload: payload,
+    );
+    _pruefe(ergebnis);
+
+    final server = komponenteAusApi(
+      ergebnis.serverPayload ??
+          {'id': komponentenId, 'anlagenId': eintrag.anlage.id, ...payload},
+    );
     final aktualisiert = server.copyWith(
       erstelltVon: server.erstelltVon ?? eintrag.komponente.erstelltVon,
       fotos: eintrag.komponente.fotos,
@@ -597,17 +733,23 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   }) async {
     final eintrag = _komponenteMitId(komponentenId);
 
-    final antwort = await _api.postJson(
-      '/api/komponenten/$komponentenId/status',
-      statusWechselZuApi(neuerStatus, bemerkung, wartungId: wartungId),
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'status',
+      operation: 'update',
+      entityId: komponentenId,
+      payload: statusWechselZuApi(neuerStatus, bemerkung, wartungId: wartungId),
     );
-    final komponenteJson = antwort['komponente'];
+    _pruefe(ergebnis);
 
-    if (komponenteJson is! Map<String, dynamic>) {
-      throw const ApiException(0, 'Statusantwort enthielt keine Komponente');
-    }
+    final komponenteJson = ergebnis.serverPayload?['komponente'];
 
-    final server = komponenteAusApi(komponenteJson);
+    final server = komponenteJson is Map<String, dynamic>
+        ? komponenteAusApi(komponenteJson)
+        : eintrag.komponente.copyWith(
+            status: neuerStatus,
+            revision: eintrag.komponente.revision + 1,
+          );
+
     final aktualisiert = server.copyWith(
       erstelltVon: server.erstelltVon ?? eintrag.komponente.erstelltVon,
       fotos: eintrag.komponente.fotos,
@@ -764,7 +906,13 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   Future<void> komponenteLoeschen(String komponentenId) async {
     final eintrag = _komponenteMitId(komponentenId);
 
-    await _api.delete('/api/komponenten/$komponentenId');
+    final ergebnis = await _sync.ausfuehren(
+      entity: 'komponente',
+      operation: 'delete',
+      entityId: komponentenId,
+    );
+    _pruefe(ergebnis);
+
     await _entferneFotosFuerKomponenten([komponentenId]);
 
     final komponenten = [...eintrag.anlage.komponenten]
@@ -1022,4 +1170,91 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
       bereich.copyWith(anlagen: anlagen),
     );
   }
+}
+
+/// Wendet noch nicht synchronisierte (offline gemerkte) Operationen auf einen
+/// Snapshot an, damit die Anzeige konsistent zu den ausstehenden Änderungen ist.
+Map<String, dynamic> _wendeOutboxAn(
+  Map<String, dynamic> snapshot,
+  List<OutboxEntry> eintraege,
+) {
+  if (eintraege.isEmpty) return snapshot;
+
+  final daten = <String, dynamic>{...snapshot};
+  final kunden = _kopiereListe(daten['kunden']);
+  final bereiche = _kopiereListe(daten['bereiche']);
+  final anlagen = _kopiereListe(daten['anlagen']);
+  final komponenten = _kopiereListe(daten['komponenten']);
+
+  daten['kunden'] = kunden;
+  daten['bereiche'] = bereiche;
+  daten['anlagen'] = anlagen;
+  daten['komponenten'] = komponenten;
+
+  const schluessel = {
+    'kunde': 'kunden',
+    'bereich': 'bereiche',
+    'anlage': 'anlagen',
+    'komponente': 'komponenten',
+  };
+
+  for (final op in eintraege) {
+    final payload = _jsonMap(op.payload);
+    final entityId = op.entityId.isEmpty ? null : op.entityId;
+
+    if (op.entity == 'status') {
+      if (entityId == null) continue;
+
+      for (final komponente in komponenten) {
+        if (komponente['id'] == entityId) {
+          komponente['status'] = payload['neuerStatus'];
+          komponente['revision'] =
+              ((komponente['revision'] as num?)?.toInt() ?? 1) + 1;
+        }
+      }
+      continue;
+    }
+
+    final key = schluessel[op.entity];
+    if (key == null) continue;
+
+    final liste = switch (key) {
+      'kunden' => kunden,
+      'bereiche' => bereiche,
+      'anlagen' => anlagen,
+      _ => komponenten,
+    };
+
+    switch (op.operation) {
+      case 'create':
+        liste.add({'id': entityId, 'revision': 1, ...payload});
+      case 'update':
+        for (final eintrag in liste) {
+          if (eintrag['id'] == entityId) {
+            eintrag
+              ..addAll(payload)
+              ..['revision'] =
+                  ((eintrag['revision'] as num?)?.toInt() ?? 1) + 1;
+          }
+        }
+      case 'delete':
+        liste.removeWhere((eintrag) => eintrag['id'] == entityId);
+    }
+  }
+
+  return daten;
+}
+
+List<Map<String, dynamic>> _kopiereListe(Object? roh) {
+  if (roh is! List) return [];
+
+  return [
+    for (final eintrag in roh)
+      if (eintrag is Map<String, dynamic>) {...eintrag},
+  ];
+}
+
+Map<String, dynamic> _jsonMap(String wert) {
+  final daten = jsonDecode(wert);
+  return daten is Map<String, dynamic> ? daten : const {};
 }

@@ -514,24 +514,75 @@ class FakeApiClient extends ApiClient {
         if (operation is! Map) continue;
 
         final clientOpId = operation['clientOpId'];
+        final entity = operation['entity'];
         final art = operation['operation'];
         final entityId = operation['entityId'];
-        final payload = operation['payload'];
-        final neueId = art == 'delete'
+        final payloadRoh = operation['payload'];
+        final payload = payloadRoh is Map<String, dynamic>
+            ? payloadRoh
+            : <String, dynamic>{};
+        final baseRevision = operation['baseRevision'];
+
+        if (entity == 'status') {
+          final komponentenId = entityId is String ? entityId : '';
+          final alt = _finde(komponentenId) ?? {};
+          final revision = alt['revision'];
+          final historieEintrag = <String, dynamic>{
+            'id': 'historie-${_historie.length + 1}',
+            'komponenteId': komponentenId,
+            'neuerStatus': payload['neuerStatus'],
+            'bemerkung': payload['bemerkung'],
+            'ereignetAm': DateTime.now().toIso8601String(),
+            'wartungId': payload['wartungId'],
+          };
+          _historie.add(historieEintrag);
+
+          ergebnisse.add({
+            'clientOpId': clientOpId,
+            'status': 'applied',
+            'serverPayload': {
+              'komponente': {
+                ...alt,
+                'id': komponentenId,
+                'status': payload['neuerStatus'],
+                'erstelltVon': alt['erstelltVon'] ?? testBenutzer.id,
+                'revision': revision is int ? revision + 1 : 2,
+              },
+              'historie': historieEintrag,
+            },
+          });
+          continue;
+        }
+
+        final id = entityId is String && entityId.isNotEmpty
             ? entityId
-            : (payload is Map && payload['id'] != null
-                  ? payload['id']
-                  : 'server-${clientOpId ?? _zaehler++}');
+            : (payload['id'] ?? 'server-${clientOpId ?? _zaehler++}');
+
+        final revision = art == 'create'
+            ? 1
+            : (baseRevision is int ? baseRevision + 1 : 2);
+
+        final serverPayload = <String, dynamic>{
+          ...payload,
+          'id': id,
+          'revision': revision,
+          if (entity == 'komponente' && art == 'create') ...{
+            'status': payload['status'] ?? 'inOrdnung',
+            'erstelltVon': testBenutzer.id,
+          },
+        };
+
+        // Neu erstellte Komponenten merken, damit spätere Operationen
+        // (z. B. Statuswechsel) sie finden.
+        if (entity == 'komponente' && art == 'create') {
+          _erstellteKomponenten[id] = serverPayload;
+        }
 
         ergebnisse.add({
           'clientOpId': clientOpId,
           'status': 'applied',
-          'serverRevision': 2,
-          'serverPayload': {
-            if (payload is Map) ...payload,
-            'id': neueId,
-            'revision': 2,
-          },
+          'serverRevision': revision,
+          'serverPayload': serverPayload,
         });
       }
 

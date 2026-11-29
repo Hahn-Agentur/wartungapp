@@ -44,6 +44,7 @@ const statusPayloadSchema = z.object({
   bemerkung: z.string().max(2000).default(''),
   ereignetAm: z.coerce.date().optional(),
   elementId: z.string().uuid().nullable().optional(),
+  wartungId: z.string().uuid().nullable().optional(),
 });
 
 interface AenderungsZeile {
@@ -246,6 +247,7 @@ export function erzeugeSyncRouter(
                     new Date(),
                   elementId: payload.elementId,
                   clientEreignisId: operation.clientOpId,
+                  wartungId: payload.wartungId,
                 },
               );
 

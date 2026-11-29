@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/statistik_provider.dart';
+import '../providers/sync_provider.dart';
 import '../services/api_client.dart';
 import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
@@ -162,6 +163,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
     setState(() => _laedt = true);
     final fehler = await ref.read(kundenProvider.notifier).aktualisieren();
     ref.invalidate(statistikProvider);
+    await ref.read(syncStatusProvider.notifier).aktualisieren();
 
     if (!mounted) return;
     setState(() => _laedt = false);
@@ -204,6 +206,9 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
   @override
   Widget build(BuildContext context) {
     final benutzer = ref.watch(aktuellerBenutzerProvider);
+    final syncStand = ref.watch(syncStatusProvider).value;
+    final ausstehend = syncStand?.ausstehend ?? 0;
+    final offline = syncStand?.offline ?? false;
 
     return Container(
       height: 75,
@@ -216,16 +221,22 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
           ),
           const Spacer(),
-          IconButton(
-            tooltip: 'Daten neu laden',
-            onPressed: _laedt ? null : _aktualisieren,
-            icon: _laedt
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync),
+          Badge.count(
+            count: ausstehend,
+            isLabelVisible: ausstehend > 0,
+            child: IconButton(
+              tooltip: offline
+                  ? 'Offline – ausstehende Änderungen werden nachgereicht'
+                  : 'Daten neu laden',
+              onPressed: _laedt ? null : _aktualisieren,
+              icon: _laedt
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(offline ? Icons.cloud_off : Icons.sync),
+            ),
           ),
           const SizedBox(width: 8),
           const Icon(Icons.account_circle, size: 32),
