@@ -45,6 +45,7 @@ class BerichtService {
             anlagenStatus: anlagenProId[element.anlagenId]?.status ?? '',
             bezeichnung: element.bezeichnung,
             istPfeil: element.istPfeil,
+            umgekehrt: element.istUmgekehrt,
             geometrie: element.geometrie,
             x: element.x,
             y: element.y,

@@ -367,6 +367,7 @@ class _EditierbaresElement extends StatelessWidget {
                   beschriftung: beschriftung,
                   farbe: ausgewaehlt ? Colors.blue : Colors.blueGrey,
                   ausgewaehlt: ausgewaehlt,
+                  umgekehrt: element.istUmgekehrt,
                 )
               : Container(
                   decoration: BoxDecoration(

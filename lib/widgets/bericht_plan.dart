@@ -73,6 +73,7 @@ class _BerichtElement extends StatelessWidget {
         geometrie: element.geometrie,
         beschriftung: element.bezeichnung,
         farbe: Colors.blueGrey,
+        umgekehrt: element.umgekehrt,
         schriftgroesse: 10,
       );
     }

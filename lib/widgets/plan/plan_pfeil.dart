@@ -13,6 +13,7 @@ class PlanPfeilDarstellung extends StatelessWidget {
     required this.beschriftung,
     required this.farbe,
     this.ausgewaehlt = false,
+    this.umgekehrt = false,
     this.schriftgroesse = 12,
   });
 
@@ -20,6 +21,9 @@ class PlanPfeilDarstellung extends StatelessWidget {
   final String beschriftung;
   final Color farbe;
   final bool ausgewaehlt;
+
+  /// Spiegelt den Pfeil horizontal (zeigt nach links); der Text bleibt aufrecht.
+  final bool umgekehrt;
   final double schriftgroesse;
 
   @override
@@ -27,8 +31,12 @@ class PlanPfeilDarstellung extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        CustomPaint(
-          painter: PlanSymbolPainter(geometrie: geometrie, farbe: farbe),
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(umgekehrt ? -1.0 : 1.0, 1.0, 1.0),
+          child: CustomPaint(
+            painter: PlanSymbolPainter(geometrie: geometrie, farbe: farbe),
+          ),
         ),
         if (beschriftung.isNotEmpty)
           Positioned.fill(

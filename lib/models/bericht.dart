@@ -224,6 +224,7 @@ class BerichtPlanElement {
     required this.anlagenStatus,
     this.bezeichnung = '',
     this.istPfeil = false,
+    this.umgekehrt = false,
     this.geometrie = const {},
     required this.x,
     required this.y,
@@ -242,6 +243,9 @@ class BerichtPlanElement {
 
   /// Ob das Element ein eingebautes Pfeil-Werkzeug ist.
   final bool istPfeil;
+
+  /// Ob der Pfeil nach links zeigt.
+  final bool umgekehrt;
   final Map<String, dynamic> geometrie;
   final double x;
   final double y;
@@ -257,6 +261,7 @@ class BerichtPlanElement {
       'anlagenStatus': anlagenStatus,
       'bezeichnung': bezeichnung,
       'istPfeil': istPfeil,
+      'umgekehrt': umgekehrt,
       'geometrie': geometrie,
       'x': x,
       'y': y,
@@ -274,6 +279,7 @@ class BerichtPlanElement {
       anlagenStatus: _text(json['anlagenStatus']),
       bezeichnung: _text(json['bezeichnung']),
       istPfeil: json['istPfeil'] == true,
+      umgekehrt: json['umgekehrt'] == true,
       geometrie: json['geometrie'] is Map<String, dynamic>
           ? json['geometrie'] as Map<String, dynamic>
           : const {},

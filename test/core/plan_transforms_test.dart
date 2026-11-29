@@ -181,6 +181,12 @@ void main() {
 
       expect(pfeil.istPfeil, isTrue);
       expect(_element(lokalId: 'normal').istPfeil, isFalse);
+      expect(pfeil.istUmgekehrt, isFalse);
+
+      final pfeilUmgekehrt = pfeil.copyWith(
+        eigenschaften: {...pfeil.eigenschaften, 'umgekehrt': true},
+      );
+      expect(pfeilUmgekehrt.istUmgekehrt, isTrue);
 
       final kopie = kopieren(pfeil, neueLokalId: 'pfeil-2', plan: _plan);
 

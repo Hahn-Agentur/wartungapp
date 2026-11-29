@@ -122,6 +122,7 @@ class _PlanElementAnsicht extends StatelessWidget {
           geometrie: element.geometrie,
           beschriftung: beschriftung,
           farbe: Colors.blueGrey,
+          umgekehrt: element.istUmgekehrt,
         ),
       );
     }

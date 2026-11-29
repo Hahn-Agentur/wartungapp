@@ -41,6 +41,7 @@ void main() {
       anlagenStatus: '',
       bezeichnung: 'Produktionslaufrichtung',
       istPfeil: true,
+      umgekehrt: true,
       x: 10,
       y: 20,
       breite: 240,
@@ -53,6 +54,7 @@ void main() {
 
     expect(wieder.bezeichnung, 'Produktionslaufrichtung');
     expect(wieder.istPfeil, isTrue);
+    expect(wieder.umgekehrt, isTrue);
     expect(wieder.rotation, 90);
     expect(wieder.breite, 240);
   });

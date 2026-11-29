@@ -287,6 +287,20 @@ class _AnlagenplanEditorScreenState
     });
   }
 
+  void _umkehrenAendern(String lokalId, bool umgekehrt) {
+    final index = _elemente.indexWhere((element) => element.lokalId == lokalId);
+    if (index < 0) return;
+
+    final element = _elemente[index];
+    final aktualisiert = element.copyWith(
+      eigenschaften: {...element.eigenschaften, 'umgekehrt': umgekehrt},
+    );
+
+    _aendereMitUndo(() {
+      _elemente = [..._elemente]..[index] = aktualisiert;
+    });
+  }
+
   void _kopieren(String lokalId) {
     final plan = _plan;
     final index = _elemente.indexWhere((element) => element.lokalId == lokalId);
@@ -724,6 +738,7 @@ class _AnlagenplanEditorScreenState
                           onKopieren: _kopieren,
                           onGroesseAendern: _groesseAendern,
                           onBezeichnungAendern: _bezeichnungAendern,
+                          onUmkehrenAendern: _umkehrenAendern,
                           onAnlageOeffnen: (anlagenId) {
                             Navigator.push(
                               context,
@@ -886,6 +901,7 @@ class _Inspector extends StatelessWidget {
     required this.onKopieren,
     required this.onGroesseAendern,
     required this.onBezeichnungAendern,
+    required this.onUmkehrenAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -901,6 +917,7 @@ class _Inspector extends StatelessWidget {
   final void Function(String lokalId, double breite, double hoehe)
   onGroesseAendern;
   final void Function(String lokalId, String text) onBezeichnungAendern;
+  final void Function(String lokalId, bool umgekehrt) onUmkehrenAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -935,6 +952,7 @@ class _Inspector extends StatelessWidget {
               onKopieren: onKopieren,
               onGroesseAendern: onGroesseAendern,
               onBezeichnungAendern: onBezeichnungAendern,
+              onUmkehrenAendern: onUmkehrenAendern,
               onAnlageOeffnen: onAnlageOeffnen,
             ),
         ],
@@ -956,6 +974,7 @@ class _Eigenschaften extends StatelessWidget {
     required this.onKopieren,
     required this.onGroesseAendern,
     required this.onBezeichnungAendern,
+    required this.onUmkehrenAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -971,6 +990,7 @@ class _Eigenschaften extends StatelessWidget {
   final void Function(String lokalId, double breite, double hoehe)
   onGroesseAendern;
   final void Function(String lokalId, String text) onBezeichnungAendern;
+  final void Function(String lokalId, bool umgekehrt) onUmkehrenAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -1033,7 +1053,20 @@ class _Eigenschaften extends StatelessWidget {
             element: element,
             onAendern: (text) => onBezeichnungAendern(element.lokalId, text),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            value: element.istUmgekehrt,
+            onChanged: (wert) =>
+                onUmkehrenAendern(element.lokalId, wert ?? false),
+            title: const Text('Umkehren'),
+            subtitle: const Text(
+              'Pfeil zeigt nach links (Text bleibt aufrecht).',
+            ),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+          ),
+          const SizedBox(height: 12),
         ] else ...[
           Text(
             anlage?.name ?? 'Entwurf',
@@ -1227,30 +1260,42 @@ class _GroesseFelderState extends State<_GroesseFelder> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: TextField(
-            controller: _breite,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Breite',
-              isDense: true,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _breite,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Breite',
+                  isDense: true,
+                ),
+                onSubmitted: (_) => _uebernehmen(),
+              ),
             ),
-            onSubmitted: (_) => _uebernehmen(),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _hoehe,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Höhe',
+                  isDense: true,
+                ),
+                onSubmitted: (_) => _uebernehmen(),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: _hoehe,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Höhe', isDense: true),
-            onSubmitted: (_) => _uebernehmen(),
-          ),
-        ),
-        const SizedBox(width: 8),
+        const SizedBox(height: 8),
         FilledButton(onPressed: _uebernehmen, child: const Text('Übernehmen')),
       ],
     );

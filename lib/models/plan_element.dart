@@ -45,6 +45,9 @@ class PlanElement {
   /// Eingebautes Pfeil-Werkzeug (mit Beschriftung), keine Anlagenverknüpfung.
   bool get istPfeil => eigenschaften['art'] == 'pfeil';
 
+  /// Pfeil zeigt nach links statt nach rechts (Text bleibt aufrecht).
+  bool get istUmgekehrt => eigenschaften['umgekehrt'] == true;
+
   PlanElement copyWith({
     String? lokalId,
     String? id,
