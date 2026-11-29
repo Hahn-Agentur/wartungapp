@@ -3,7 +3,7 @@ import 'package:wartungs_app/models/firmendaten.dart';
 import 'package:wartungs_app/services/anlagen_label_pdf_service.dart';
 
 void main() {
-  test('erzeugt ein PDF-Etikett mit QR-Code', () async {
+  test('erzeugt ein PDF-Etikett (50 × 80 mm) mit QR-Code', () async {
     const firma = Firmendaten(
       name: 'Muster GmbH',
       adresse: 'Musterweg 1',
@@ -16,7 +16,12 @@ void main() {
       anlagenNummer: '433',
       anlagenName: 'Eckumsetzer',
       qrLink: 'https://wartung.example.com/anlage/anlage-1',
-      optionen: const AnlagenLabelOptionen(zusatztext: 'Nur im Notfall öffnen'),
+      optionen: const AnlagenLabelOptionen(
+        adresse: true,
+        telefon: true,
+        email: true,
+        zusatztext: 'Nur im Notfall öffnen',
+      ),
     );
 
     expect(bytes.length, greaterThan(500));

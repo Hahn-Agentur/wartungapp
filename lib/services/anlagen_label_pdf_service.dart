@@ -40,12 +40,13 @@ class AnlagenLabelOptionen {
   }
 }
 
-/// Erzeugt ein druckbares Einzel-Etikett (Standard 70 × 50 mm) mit QR-Code.
+/// Erzeugt ein druckbares Einzel-Etikett (Standard 50 × 80 mm, Hochformat)
+/// mit QR-Code oben und den Angaben darunter.
 class AnlagenLabelPdfService {
   const AnlagenLabelPdfService();
 
-  static const double breiteMm = 70;
-  static const double hoeheMm = 50;
+  static const double breiteMm = 50;
+  static const double hoeheMm = 80;
 
   Future<Uint8List> erstelle({
     required Firmendaten firma,
@@ -65,95 +66,83 @@ class AnlagenLabelPdfService {
     dokument.addPage(
       pw.Page(
         pageFormat: pageFormat,
-        margin: const pw.EdgeInsets.all(6),
+        margin: const pw.EdgeInsets.all(4 * PdfPageFormat.mm),
         build: (context) {
-          return pw.Row(
+          return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    if (logo != null) ...[
-                      pw.Image(
-                        pw.MemoryImage(logo),
-                        height: 20,
-                        fit: pw.BoxFit.contain,
-                        alignment: pw.Alignment.centerLeft,
-                      ),
-                      pw.SizedBox(height: 4),
-                    ],
-                    pw.Text(
-                      'Betreut von',
-                      style: const pw.TextStyle(
-                        fontSize: 7,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.Text(
-                      firma.name.isEmpty ? '—' : firma.name,
-                      style: pw.TextStyle(
-                        fontSize: 11,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                    if (optionen.adresse && firma.adresse.isNotEmpty)
-                      pw.Text(
-                        firma.adresse,
-                        style: const pw.TextStyle(fontSize: 7),
-                      ),
-                    if (optionen.telefon && firma.telefon.isNotEmpty)
-                      pw.Text(
-                        'Tel.: ${firma.telefon}',
-                        style: const pw.TextStyle(fontSize: 7),
-                      ),
-                    if (optionen.email && firma.email.isNotEmpty)
-                      pw.Text(
-                        firma.email,
-                        style: const pw.TextStyle(fontSize: 7),
-                      ),
-                    pw.Spacer(),
-                    pw.Divider(height: 6, color: PdfColors.grey400),
-                    pw.Text(
-                      'Bei Rückfragen:',
-                      style: const pw.TextStyle(
-                        fontSize: 7,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.Text(
-                      'Anlage $anlagenNummer',
-                      style: pw.TextStyle(
-                        fontSize: 10,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                    if (anlagenName.isNotEmpty)
-                      pw.Text(
-                        anlagenName,
-                        style: const pw.TextStyle(fontSize: 8),
-                      ),
-                    if (optionen.zusatztext.trim().isNotEmpty) ...[
-                      pw.SizedBox(height: 3),
-                      pw.Text(
-                        optionen.zusatztext.trim(),
-                        style: const pw.TextStyle(
-                          fontSize: 7,
-                          color: PdfColors.grey700,
-                        ),
-                      ),
-                    ],
-                  ],
+              pw.Center(
+                child: pw.BarcodeWidget(
+                  barcode: bc.Barcode.qrCode(),
+                  data: qrLink,
+                  width: 26 * PdfPageFormat.mm,
+                  height: 26 * PdfPageFormat.mm,
+                  drawText: false,
                 ),
               ),
-              pw.SizedBox(width: 6),
-              pw.BarcodeWidget(
-                barcode: bc.Barcode.qrCode(),
-                data: qrLink,
-                width: 30 * PdfPageFormat.mm,
-                height: 30 * PdfPageFormat.mm,
-                drawText: false,
+              pw.SizedBox(height: 4),
+              if (logo != null) ...[
+                pw.Image(
+                  pw.MemoryImage(logo),
+                  height: 10,
+                  fit: pw.BoxFit.contain,
+                  alignment: pw.Alignment.centerLeft,
+                ),
+                pw.SizedBox(height: 3),
+              ],
+              pw.Text(
+                'Betreut von',
+                style: const pw.TextStyle(
+                  fontSize: 6.5,
+                  color: PdfColors.grey700,
+                ),
               ),
+              pw.Text(
+                firma.name.isEmpty ? '—' : firma.name,
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              if (optionen.adresse && firma.adresse.isNotEmpty)
+                pw.Text(
+                  firma.adresse,
+                  style: const pw.TextStyle(fontSize: 6.5),
+                ),
+              if (optionen.telefon && firma.telefon.isNotEmpty)
+                pw.Text(
+                  'Tel.: ${firma.telefon}',
+                  style: const pw.TextStyle(fontSize: 6.5),
+                ),
+              if (optionen.email && firma.email.isNotEmpty)
+                pw.Text(firma.email, style: const pw.TextStyle(fontSize: 6.5)),
+              pw.Divider(height: 5, thickness: 0.5, color: PdfColors.grey400),
+              pw.Text(
+                'Bei Rückfragen:',
+                style: const pw.TextStyle(
+                  fontSize: 6.5,
+                  color: PdfColors.grey700,
+                ),
+              ),
+              pw.Text(
+                'Anlage $anlagenNummer',
+                style: pw.TextStyle(
+                  fontSize: 9,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              if (anlagenName.isNotEmpty)
+                pw.Text(anlagenName, style: const pw.TextStyle(fontSize: 7)),
+              if (optionen.zusatztext.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  optionen.zusatztext.trim(),
+                  style: const pw.TextStyle(
+                    fontSize: 6.5,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ],
             ],
           );
         },

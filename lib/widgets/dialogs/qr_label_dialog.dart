@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
@@ -118,7 +119,7 @@ class _QrLabelDialogState extends State<QrLabelDialog> {
 
     return Dialog(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: const BoxConstraints(maxWidth: 420),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -209,7 +210,7 @@ class _QrLabelDialogState extends State<QrLabelDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Etikett 70 × 50 mm',
+                'Etikett 50 × 80 mm (Hochformat)',
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ],
@@ -247,7 +248,7 @@ class _Schalter extends StatelessWidget {
   }
 }
 
-/// Flutter-Vorschau im Verhältnis 70:50 (entspricht dem PDF-Layout grob).
+/// Flutter-Vorschau im Verhältnis 50:80 (Hochformat, QR oben, Daten unten).
 class _Vorschau extends StatelessWidget {
   const _Vorschau({
     required this.firma,
@@ -279,102 +280,116 @@ class _Vorschau extends StatelessWidget {
       child: AspectRatio(
         aspectRatio:
             AnlagenLabelPdfService.breiteMm / AnlagenLabelPdfService.hoeheMm,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (zeigeLogo)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Image.file(
-                        File(logoPfad),
-                        height: 22,
-                        alignment: Alignment.centerLeft,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  const Text(
-                    'Betreut von',
-                    style: TextStyle(fontSize: 9, color: Colors.black54),
-                  ),
-                  Text(
-                    firma.name.isEmpty ? '—' : firma.name,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final qrGroesse = math.min(
+              constraints.maxWidth * 0.6,
+              constraints.maxHeight * 0.4,
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: SizedBox(
+                    width: qrGroesse,
+                    height: qrGroesse,
+                    child: QrImageView(
+                      data: qrLink,
+                      version: QrVersions.auto,
+                      backgroundColor: Colors.white,
                     ),
                   ),
-                  if (optionen.adresse && firma.adresse.isNotEmpty)
-                    Text(
-                      firma.adresse,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.black87,
-                      ),
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (zeigeLogo)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Image.file(
+                              File(logoPfad),
+                              height: 18,
+                              alignment: Alignment.centerLeft,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        const Text(
+                          'Betreut von',
+                          style: TextStyle(fontSize: 8, color: Colors.black54),
+                        ),
+                        Text(
+                          firma.name.isEmpty ? '—' : firma.name,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        if (optionen.adresse && firma.adresse.isNotEmpty)
+                          Text(
+                            firma.adresse,
+                            style: const TextStyle(
+                              fontSize: 8,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        if (optionen.telefon && firma.telefon.isNotEmpty)
+                          Text(
+                            'Tel.: ${firma.telefon}',
+                            style: const TextStyle(
+                              fontSize: 8,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        if (optionen.email && firma.email.isNotEmpty)
+                          Text(
+                            firma.email,
+                            style: const TextStyle(
+                              fontSize: 8,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        const Divider(height: 10),
+                        const Text(
+                          'Bei Rückfragen:',
+                          style: TextStyle(fontSize: 8, color: Colors.black54),
+                        ),
+                        Text(
+                          'Anlage $anlagenNummer',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        if (anlagenName.isNotEmpty)
+                          Text(
+                            anlagenName,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        if (optionen.zusatztext.trim().isNotEmpty)
+                          Text(
+                            optionen.zusatztext.trim(),
+                            style: const TextStyle(
+                              fontSize: 8,
+                              color: Colors.black54,
+                            ),
+                          ),
+                      ],
                     ),
-                  if (optionen.telefon && firma.telefon.isNotEmpty)
-                    Text(
-                      'Tel.: ${firma.telefon}',
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  if (optionen.email && firma.email.isNotEmpty)
-                    Text(
-                      firma.email,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  const Spacer(),
-                  const Divider(height: 8),
-                  const Text(
-                    'Bei Rückfragen:',
-                    style: TextStyle(fontSize: 9, color: Colors.black54),
                   ),
-                  Text(
-                    'Anlage $anlagenNummer',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  if (anlagenName.isNotEmpty)
-                    Text(
-                      anlagenName,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  if (optionen.zusatztext.trim().isNotEmpty)
-                    Text(
-                      optionen.zusatztext.trim(),
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.black54,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            AspectRatio(
-              aspectRatio: 1,
-              child: QrImageView(
-                data: qrLink,
-                version: QrVersions.auto,
-                backgroundColor: Colors.white,
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
