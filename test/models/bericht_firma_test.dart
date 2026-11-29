@@ -34,4 +34,26 @@ void main() {
     expect(wieder.firma?.name, 'Muster GmbH');
     expect(wieder.firma?.email, 'info@muster.de');
   });
+
+  test('BerichtPlanElement speichert Beschriftung und Pfeil-Marker', () {
+    const element = BerichtPlanElement(
+      anlagenNummer: '',
+      anlagenStatus: '',
+      bezeichnung: 'Produktionslaufrichtung',
+      istPfeil: true,
+      x: 10,
+      y: 20,
+      breite: 240,
+      hoehe: 40,
+      rotation: 90,
+      zIndex: 1,
+    );
+
+    final wieder = BerichtPlanElement.ausJson(element.toJson());
+
+    expect(wieder.bezeichnung, 'Produktionslaufrichtung');
+    expect(wieder.istPfeil, isTrue);
+    expect(wieder.rotation, 90);
+    expect(wieder.breite, 240);
+  });
 }

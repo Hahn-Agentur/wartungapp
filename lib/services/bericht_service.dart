@@ -38,11 +38,13 @@ class BerichtService {
 
     final planSnapshot = [
       for (final element in planElemente)
-        if (!element.istEntwurf && element.anlagenId != null)
+        if (element.istPfeil || element.anlagenId != null)
           BerichtPlanElement(
             anlagenId: element.anlagenId,
             anlagenNummer: anlagenProId[element.anlagenId]?.nummer ?? '',
             anlagenStatus: anlagenProId[element.anlagenId]?.status ?? '',
+            bezeichnung: element.bezeichnung,
+            istPfeil: element.istPfeil,
             geometrie: element.geometrie,
             x: element.x,
             y: element.y,

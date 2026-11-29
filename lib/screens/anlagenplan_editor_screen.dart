@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/orientation.dart';
 import '../core/plan/plan_transforms.dart';
+import '../core/plan/plan_werkzeuge.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/anlagenplan.dart';
@@ -43,6 +44,7 @@ class _AnlagenplanEditorScreenState
 
   String? _ausgewaehlt;
   PlanSymbol? _gewaehlteVorlage;
+  bool _pfeilWerkzeug = false;
   List<PlanElement>? _dragVorher;
 
   bool _laedt = true;
@@ -115,12 +117,47 @@ class _AnlagenplanEditorScreenState
   }
 
   void _flaecheTipp(Offset position) {
+    if (_pfeilWerkzeug) {
+      _pfeilHinzufuegen(position);
+      return;
+    }
+
     if (_gewaehlteVorlage == null) {
       setState(() => _ausgewaehlt = null);
       return;
     }
 
     _elementHinzufuegen(position);
+  }
+
+  void _pfeilHinzufuegen(Offset position) {
+    final plan = _plan;
+    if (plan == null || plan.id == null) return;
+
+    final breite = planPfeilBreite.clamp(10.0, plan.breite).toDouble();
+    final hoehe = planPfeilHoehe.clamp(10.0, plan.hoehe).toDouble();
+    final maxX = (plan.breite - breite).clamp(0.0, plan.breite).toDouble();
+    final maxY = (plan.hoehe - hoehe).clamp(0.0, plan.hoehe).toDouble();
+    final x = (position.dx - breite / 2).clamp(0.0, maxX).toDouble();
+    final y = (position.dy - hoehe / 2).clamp(0.0, maxY).toDouble();
+
+    final neuesElement = PlanElement(
+      lokalId: const Uuid().v4(),
+      planId: plan.id,
+      geometrie: planPfeilGeometrie,
+      x: x,
+      y: y,
+      breite: breite,
+      hoehe: hoehe,
+      zIndex: _naechsterZIndex(),
+      eigenschaften: const {'art': planPfeilArt},
+    );
+
+    _aendereMitUndo(() {
+      _elemente = [..._elemente, neuesElement];
+      _ausgewaehlt = neuesElement.lokalId;
+      _pfeilWerkzeug = false;
+    });
   }
 
   void _elementHinzufuegen(Offset position) {
@@ -152,6 +189,7 @@ class _AnlagenplanEditorScreenState
       _elemente = [..._elemente, neuesElement];
       _ausgewaehlt = neuesElement.lokalId;
       _gewaehlteVorlage = null;
+      _pfeilWerkzeug = false;
     });
   }
 
@@ -235,6 +273,17 @@ class _AnlagenplanEditorScreenState
 
     _aendereMitUndo(() {
       _elemente = [..._elemente]..[index] = geaendert;
+    });
+  }
+
+  void _bezeichnungAendern(String lokalId, String text) {
+    final index = _elemente.indexWhere((element) => element.lokalId == lokalId);
+    if (index < 0) return;
+
+    final aktualisiert = _elemente[index].copyWith(bezeichnung: text);
+
+    _aendereMitUndo(() {
+      _elemente = [..._elemente]..[index] = aktualisiert;
     });
   }
 
@@ -565,8 +614,17 @@ class _AnlagenplanEditorScreenState
                         child: _VorlagenPalette(
                           symboleAsync: symboleAsync,
                           ausgewaehlt: _gewaehlteVorlage,
+                          pfeilAktiv: _pfeilWerkzeug,
+                          onPfeilWaehlen: () {
+                            setState(() {
+                              _pfeilWerkzeug = !_pfeilWerkzeug;
+                              if (_pfeilWerkzeug) _gewaehlteVorlage = null;
+                              _ausgewaehlt = null;
+                            });
+                          },
                           onAuswaehlen: (symbol) {
                             setState(() {
+                              _pfeilWerkzeug = false;
                               _gewaehlteVorlage =
                                   _gewaehlteVorlage?.id == symbol.id
                                   ? null
@@ -665,6 +723,7 @@ class _AnlagenplanEditorScreenState
                           onSkalieren: _skalieren,
                           onKopieren: _kopieren,
                           onGroesseAendern: _groesseAendern,
+                          onBezeichnungAendern: _bezeichnungAendern,
                           onAnlageOeffnen: (anlagenId) {
                             Navigator.push(
                               context,
@@ -689,12 +748,16 @@ class _VorlagenPalette extends StatelessWidget {
   const _VorlagenPalette({
     required this.symboleAsync,
     required this.ausgewaehlt,
+    required this.pfeilAktiv,
+    required this.onPfeilWaehlen,
     required this.onAuswaehlen,
     required this.onNeuLaden,
   });
 
   final AsyncValue<List<PlanSymbol>> symboleAsync;
   final PlanSymbol? ausgewaehlt;
+  final bool pfeilAktiv;
+  final VoidCallback onPfeilWaehlen;
   final void Function(PlanSymbol symbol) onAuswaehlen;
   final VoidCallback onNeuLaden;
 
@@ -713,6 +776,28 @@ class _VorlagenPalette extends StatelessWidget {
           const Text(
             'Globale Anlagenvorlagen des Administrators.',
             style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Werkzeuge',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onPfeilWaehlen,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: pfeilAktiv
+                    ? Colors.blue.withValues(alpha: 0.08)
+                    : null,
+                side: BorderSide(
+                  color: pfeilAktiv ? Colors.blue : Colors.transparent,
+                ),
+              ),
+              icon: const Icon(Icons.arrow_right_alt),
+              label: const Text('Pfeil mit Text'),
+            ),
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -800,6 +885,7 @@ class _Inspector extends StatelessWidget {
     required this.onSkalieren,
     required this.onKopieren,
     required this.onGroesseAendern,
+    required this.onBezeichnungAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -814,6 +900,7 @@ class _Inspector extends StatelessWidget {
   final void Function(String lokalId) onKopieren;
   final void Function(String lokalId, double breite, double hoehe)
   onGroesseAendern;
+  final void Function(String lokalId, String text) onBezeichnungAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -847,6 +934,7 @@ class _Inspector extends StatelessWidget {
               onSkalieren: onSkalieren,
               onKopieren: onKopieren,
               onGroesseAendern: onGroesseAendern,
+              onBezeichnungAendern: onBezeichnungAendern,
               onAnlageOeffnen: onAnlageOeffnen,
             ),
         ],
@@ -867,6 +955,7 @@ class _Eigenschaften extends StatelessWidget {
     required this.onSkalieren,
     required this.onKopieren,
     required this.onGroesseAendern,
+    required this.onBezeichnungAendern,
     required this.onAnlageOeffnen,
   });
 
@@ -881,6 +970,7 @@ class _Eigenschaften extends StatelessWidget {
   final void Function(String lokalId) onKopieren;
   final void Function(String lokalId, double breite, double hoehe)
   onGroesseAendern;
+  final void Function(String lokalId, String text) onBezeichnungAendern;
   final void Function(String anlagenId) onAnlageOeffnen;
 
   @override
@@ -917,43 +1007,68 @@ class _Eigenschaften extends StatelessWidget {
     ];
 
     final wert = aktuelleId ?? '';
+    final istPfeil = element.istPfeil;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          anlage?.name ?? 'Entwurf',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          anlage?.nummer ?? 'Noch nicht mit einer Anlage verknüpft',
-          style: const TextStyle(color: Colors.grey),
-        ),
-        const SizedBox(height: 12),
-        if (anlage != null)
-          anlage.komponenten.isEmpty
-              ? const KeineKomponentenAnzeige()
-              : StatusAnzeige(status: anlage.gesamtStatus),
-        const SizedBox(height: 20),
-        InputDecorator(
-          decoration: const InputDecoration(
-            labelText: 'Verknüpfte Anlage',
-            border: OutlineInputBorder(),
+        if (istPfeil) ...[
+          const Text(
+            'Pfeil mit Text',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: wert,
-              isExpanded: true,
-              items: items,
-              onChanged: (neu) => onVerknuepfen(
-                element.lokalId,
-                neu == null || neu.isEmpty ? null : neu,
+          const SizedBox(height: 4),
+          const Text(
+            'Beschriftung und Richtung (Drehen) frei wählbar.',
+            style: TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Beschriftung',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          _BezeichnungFeld(
+            key: ValueKey('bezeichnung-${element.lokalId}'),
+            element: element,
+            onAendern: (text) => onBezeichnungAendern(element.lokalId, text),
+          ),
+          const SizedBox(height: 20),
+        ] else ...[
+          Text(
+            anlage?.name ?? 'Entwurf',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            anlage?.nummer ?? 'Noch nicht mit einer Anlage verknüpft',
+            style: const TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 12),
+          if (anlage != null)
+            anlage.komponenten.isEmpty
+                ? const KeineKomponentenAnzeige()
+                : StatusAnzeige(status: anlage.gesamtStatus),
+          const SizedBox(height: 20),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Verknüpfte Anlage',
+              border: OutlineInputBorder(),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: wert,
+                isExpanded: true,
+                items: items,
+                onChanged: (neu) => onVerknuepfen(
+                  element.lokalId,
+                  neu == null || neu.isEmpty ? null : neu,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
+          const SizedBox(height: 20),
+        ],
         Text(
           'Position: ${element.x.toStringAsFixed(0)} / '
           '${element.y.toStringAsFixed(0)}',
@@ -1138,6 +1253,54 @@ class _GroesseFelderState extends State<_GroesseFelder> {
         const SizedBox(width: 8),
         FilledButton(onPressed: _uebernehmen, child: const Text('Übernehmen')),
       ],
+    );
+  }
+}
+
+class _BezeichnungFeld extends StatefulWidget {
+  const _BezeichnungFeld({
+    super.key,
+    required this.element,
+    required this.onAendern,
+  });
+
+  final PlanElement element;
+  final void Function(String text) onAendern;
+
+  @override
+  State<_BezeichnungFeld> createState() => _BezeichnungFeldState();
+}
+
+class _BezeichnungFeldState extends State<_BezeichnungFeld> {
+  late final TextEditingController _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = TextEditingController(text: widget.element.bezeichnung);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _uebernehmen() {
+    widget.onAendern(_text.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _text,
+      decoration: const InputDecoration(
+        hintText: 'z. B. Produktionslaufrichtung',
+        isDense: true,
+        border: OutlineInputBorder(),
+      ),
+      onSubmitted: (_) => _uebernehmen(),
+      onTapOutside: (_) => _uebernehmen(),
     );
   }
 }

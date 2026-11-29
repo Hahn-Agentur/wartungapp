@@ -6,6 +6,7 @@ import '../../models/anlage.dart';
 import '../../models/anlagenplan.dart';
 import '../../models/plan_element.dart';
 import '../status_anzeige.dart';
+import 'plan_pfeil.dart';
 import 'plan_symbol_painter.dart';
 
 class PlanCanvas extends StatelessWidget {
@@ -104,10 +105,26 @@ class _PlanElementAnsicht extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = anlage?.gesamtStatusOderNull;
     final farbe = status == null ? Colors.grey : statusFarbe(status);
-    final beschriftung = anlage?.nummer ?? 'Entwurf';
-    final tooltip = anlage == null
+    final istPfeil = element.istPfeil;
+    final beschriftung = istPfeil
+        ? element.bezeichnung
+        : (anlage?.nummer ?? 'Entwurf');
+    final tooltip = istPfeil
+        ? (element.bezeichnung.isEmpty ? 'Pfeil' : element.bezeichnung)
+        : anlage == null
         ? 'Entwurf – noch nicht mit einer Anlage verknüpft'
         : '${anlage!.name} • ${anlage!.nummer}';
+
+    if (istPfeil) {
+      return Tooltip(
+        message: tooltip,
+        child: PlanPfeilDarstellung(
+          geometrie: element.geometrie,
+          beschriftung: beschriftung,
+          farbe: Colors.blueGrey,
+        ),
+      );
+    }
 
     return Tooltip(
       message: tooltip,

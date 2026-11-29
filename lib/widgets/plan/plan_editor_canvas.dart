@@ -8,6 +8,7 @@ import '../../models/anlagenplan.dart';
 import '../../models/plan_element.dart';
 import '../status_anzeige.dart';
 import 'plan_canvas.dart';
+import 'plan_pfeil.dart';
 import 'plan_symbol_painter.dart';
 
 class PlanEditorCanvas extends StatefulWidget {
@@ -342,7 +343,10 @@ class _EditierbaresElement extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = anlage?.gesamtStatusOderNull;
     final farbe = status == null ? Colors.grey : statusFarbe(status);
-    final beschriftung = anlage?.nummer ?? 'Entwurf';
+    final istPfeil = element.istPfeil;
+    final beschriftung = istPfeil
+        ? element.bezeichnung
+        : (anlage?.nummer ?? 'Entwurf');
     final rahmenfarbe = ausgewaehlt ? Colors.blue : farbe;
 
     return MouseRegion(
@@ -357,51 +361,58 @@ class _EditierbaresElement extends StatelessWidget {
         onPanEnd: (_) => onDragEnd(element.lokalId),
         child: Transform.rotate(
           angle: rotation * math.pi / 180,
-          child: Container(
-            decoration: BoxDecoration(
-              color: farbe.withValues(alpha: 0.08),
-              border: Border.all(
-                color: rahmenfarbe,
-                width: ausgewaehlt ? 3 : 2,
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: CustomPaint(
-                    painter: PlanSymbolPainter(
-                      geometrie: element.geometrie,
-                      farbe: farbe,
+          child: istPfeil
+              ? PlanPfeilDarstellung(
+                  geometrie: element.geometrie,
+                  beschriftung: beschriftung,
+                  farbe: ausgewaehlt ? Colors.blue : Colors.blueGrey,
+                  ausgewaehlt: ausgewaehlt,
+                )
+              : Container(
+                  decoration: BoxDecoration(
+                    color: farbe.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: rahmenfarbe,
+                      width: ausgewaehlt ? 3 : 2,
                     ),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ),
-                Positioned(
-                  left: 2,
-                  right: 2,
-                  bottom: 1,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    color: Colors.white.withValues(alpha: 0.85),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        beschriftung,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: Colors.black87,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: CustomPaint(
+                          painter: PlanSymbolPainter(
+                            geometrie: element.geometrie,
+                            farbe: farbe,
+                          ),
                         ),
                       ),
-                    ),
+                      Positioned(
+                        left: 2,
+                        right: 2,
+                        bottom: 1,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          color: Colors.white.withValues(alpha: 0.85),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              beschriftung,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.black87,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );

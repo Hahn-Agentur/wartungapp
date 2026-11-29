@@ -42,6 +42,9 @@ class PlanElement {
 
   bool get istEntwurf => anlagenId == null;
 
+  /// Eingebautes Pfeil-Werkzeug (mit Beschriftung), keine Anlagenverknüpfung.
+  bool get istPfeil => eigenschaften['art'] == 'pfeil';
+
   PlanElement copyWith({
     String? lokalId,
     String? id,

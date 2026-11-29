@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wartungs_app/core/plan/plan_transforms.dart';
+import 'package:wartungs_app/core/plan/plan_werkzeuge.dart';
 import 'package:wartungs_app/models/anlagenplan.dart';
 import 'package:wartungs_app/models/plan_element.dart';
 
@@ -162,4 +163,29 @@ void main() {
     expect(geaendert.x, 0);
     expect(geaendert.y, 0);
   });
+
+  test(
+    'Pfeil-Element wird erkannt und behält die Beschriftung beim Kopieren',
+    () {
+      final pfeil = PlanElement(
+        lokalId: 'pfeil',
+        planId: 'plan-1',
+        geometrie: planPfeilGeometrie,
+        eigenschaften: const {'art': planPfeilArt},
+        bezeichnung: 'Produktionslaufrichtung',
+        x: 10,
+        y: 10,
+        breite: 240,
+        hoehe: 40,
+      );
+
+      expect(pfeil.istPfeil, isTrue);
+      expect(_element(lokalId: 'normal').istPfeil, isFalse);
+
+      final kopie = kopieren(pfeil, neueLokalId: 'pfeil-2', plan: _plan);
+
+      expect(kopie.istPfeil, isTrue);
+      expect(kopie.bezeichnung, 'Produktionslaufrichtung');
+    },
+  );
 }

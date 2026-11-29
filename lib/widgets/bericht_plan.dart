@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
 import '../models/bericht.dart';
+import 'plan/plan_pfeil.dart';
 import 'plan/plan_symbol_painter.dart';
 import 'status_anzeige.dart';
 
@@ -66,6 +67,15 @@ class _BerichtElement extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = komponentenStatusAusApi(element.anlagenStatus);
     final farbe = status == null ? Colors.grey : statusFarbe(status);
+
+    if (element.istPfeil) {
+      return PlanPfeilDarstellung(
+        geometrie: element.geometrie,
+        beschriftung: element.bezeichnung,
+        farbe: Colors.blueGrey,
+        schriftgroesse: 10,
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(

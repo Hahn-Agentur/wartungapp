@@ -98,10 +98,9 @@ PlanElement kopieren(
   final y = (element.y + 12).clamp(0.0, maxY).toDouble();
 
   // Kopien starten ohne Anlagenverknüpfung, damit die Eindeutigkeit
-  // (eine Anlage pro Plan) nicht verletzt wird.
-  return element
-      .mitAnlagenId(null)
-      .copyWith(lokalId: neueLokalId, x: x, y: y, bezeichnung: '');
+  // (eine Anlage pro Plan) nicht verletzt wird. Die Beschriftung
+  // (z. B. Pfeil-Text) wird beibehalten.
+  return element.mitAnlagenId(null).copyWith(lokalId: neueLokalId, x: x, y: y);
 }
 
 AusrichtungsErgebnis mitAusrichtung({

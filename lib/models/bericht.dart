@@ -222,6 +222,8 @@ class BerichtPlanElement {
     this.anlagenId,
     required this.anlagenNummer,
     required this.anlagenStatus,
+    this.bezeichnung = '',
+    this.istPfeil = false,
     this.geometrie = const {},
     required this.x,
     required this.y,
@@ -234,6 +236,12 @@ class BerichtPlanElement {
   final String? anlagenId;
   final String anlagenNummer;
   final String anlagenStatus;
+
+  /// Beschriftung eines Pfeil-Werkzeugs (leer bei normalen Elementen).
+  final String bezeichnung;
+
+  /// Ob das Element ein eingebautes Pfeil-Werkzeug ist.
+  final bool istPfeil;
   final Map<String, dynamic> geometrie;
   final double x;
   final double y;
@@ -247,6 +255,8 @@ class BerichtPlanElement {
       'anlagenId': anlagenId,
       'anlagenNummer': anlagenNummer,
       'anlagenStatus': anlagenStatus,
+      'bezeichnung': bezeichnung,
+      'istPfeil': istPfeil,
       'geometrie': geometrie,
       'x': x,
       'y': y,
@@ -262,6 +272,8 @@ class BerichtPlanElement {
       anlagenId: _textOderNull(json['anlagenId']),
       anlagenNummer: _text(json['anlagenNummer']),
       anlagenStatus: _text(json['anlagenStatus']),
+      bezeichnung: _text(json['bezeichnung']),
+      istPfeil: json['istPfeil'] == true,
       geometrie: json['geometrie'] is Map<String, dynamic>
           ? json['geometrie'] as Map<String, dynamic>
           : const {},
