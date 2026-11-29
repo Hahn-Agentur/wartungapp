@@ -214,8 +214,14 @@ class _BerichtScreenState extends State<BerichtScreen> {
                   const SizedBox(height: 28),
                   const _Abschnitt(titel: 'Anlagen und Komponenten'),
                   const SizedBox(height: 8),
-                  for (final anlage in bericht.anlagen)
-                    _AnlageDetails(anlage: anlage),
+                  for (var i = 0; i < bericht.anlagen.length; i++) ...[
+                    if (i > 0)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(height: 1, thickness: 1),
+                      ),
+                    _AnlageDetails(anlage: bericht.anlagen[i]),
+                  ],
                 ],
               ),
             ),
