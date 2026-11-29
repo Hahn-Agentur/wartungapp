@@ -12,11 +12,15 @@ class QrAnzeigeDialog extends StatelessWidget {
     required this.titel,
     required this.untertitel,
     required this.link,
+    this.onEtikettDrucken,
   });
 
   final String titel;
   final String untertitel;
   final String link;
+
+  /// Optional: öffnet den Etikett-Dialog (falls gesetzt).
+  final VoidCallback? onEtikettDrucken;
 
   @override
   Widget build(BuildContext context) {
@@ -71,12 +75,22 @@ class QrAnzeigeDialog extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Schließen'),
-                ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (onEtikettDrucken != null)
+                    OutlinedButton.icon(
+                      onPressed: onEtikettDrucken,
+                      icon: const Icon(Icons.label_outline),
+                      label: const Text('Etikett drucken'),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Schließen'),
+                  ),
+                ],
               ),
             ],
           ),

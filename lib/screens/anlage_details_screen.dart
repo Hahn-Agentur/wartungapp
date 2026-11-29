@@ -11,8 +11,10 @@ import '../core/stammdaten_lookup.dart';
 import '../models/anlage.dart';
 import '../models/anlagen_komponente.dart';
 import '../models/benutzer.dart';
+import '../models/firmendaten.dart';
 import '../models/komponenten_foto.dart';
 import '../providers/auth_provider.dart';
+import '../providers/firmendaten_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../providers/qr_einstellungen_provider.dart';
 import '../providers/wartungshistorie_provider.dart';
@@ -23,6 +25,7 @@ import '../widgets/detail_zeile.dart';
 import '../widgets/dialogs/komponente_dialog.dart';
 import '../widgets/dialogs/komponente_status_dialog.dart';
 import '../widgets/dialogs/qr_anzeige_dialog.dart';
+import '../widgets/dialogs/qr_label_dialog.dart';
 import '../widgets/dialogs/text_eingabe_dialog.dart';
 import '../widgets/foto_vorschau_dialog.dart';
 import '../widgets/status_anzeige.dart';
@@ -415,6 +418,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
     final benutzer = ref.watch(aktuellerBenutzerProvider);
     final qrBasisUrl =
         ref.watch(qrBasisUrlProvider).value ?? qrBasisUrlStandard;
+    final firma = ref.watch(firmendatenProvider).value ?? const Firmendaten();
     final istAdmin = benutzer?.istAdmin ?? false;
     final istTechniker = benutzer?.rolle == BenutzerRolle.techniker;
     final darfBearbeiten = istAdmin || istTechniker;
@@ -442,6 +446,7 @@ class _AnlageDetailsScreenState extends ConsumerState<AnlageDetailsScreen> {
         return _Inhalt(
           anlage: eintrag.anlage,
           qrBasisUrl: qrBasisUrl,
+          firma: firma,
           darfBearbeiten: darfBearbeiten,
           darfLoeschen: (komponente) =>
               istAdmin ||
@@ -463,6 +468,7 @@ class _Inhalt extends StatelessWidget {
   const _Inhalt({
     required this.anlage,
     required this.qrBasisUrl,
+    required this.firma,
     required this.darfBearbeiten,
     required this.darfLoeschen,
     required this.anlagenFoto,
@@ -479,6 +485,7 @@ class _Inhalt extends StatelessWidget {
   final bool Function(AnlagenKomponente komponente) darfLoeschen;
   final Widget Function(Anlage anlage) anlagenFoto;
   final String qrBasisUrl;
+  final Firmendaten firma;
   final VoidCallback komponenteHinzufuegen;
   final void Function(AnlagenKomponente komponente) komponenteBearbeiten;
   final void Function(AnlagenKomponente komponente) komponenteStatusAendern;
@@ -505,6 +512,19 @@ class _Inhalt extends StatelessWidget {
         titel: anlage.name,
         untertitel: anlage.nummer,
         link: link,
+        onEtikettDrucken: () => _etikettDrucken(context, link),
+      ),
+    );
+  }
+
+  void _etikettDrucken(BuildContext context, String link) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => QrLabelDialog(
+        firma: firma,
+        anlagenNummer: anlage.nummer,
+        anlagenName: anlage.name,
+        qrLink: link,
       ),
     );
   }

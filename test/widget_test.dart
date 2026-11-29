@@ -26,6 +26,7 @@ import 'package:wartungs_app/screens/einstellungen_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
 import 'package:wartungs_app/widgets/dialogs/qr_anzeige_dialog.dart';
+import 'package:wartungs_app/widgets/dialogs/qr_label_dialog.dart';
 import 'package:wartungs_app/widgets/dialogs/text_eingabe_dialog.dart';
 import 'package:wartungs_app/widgets/foto_vorschau_dialog.dart';
 
@@ -372,6 +373,13 @@ void main() {
 
     expect(find.byType(QrAnzeigeDialog), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
+
+    // Etikett-Dialog öffnen
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Etikett drucken'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QrLabelDialog), findsOneWidget);
+    expect(find.text('Betreut von'), findsOneWidget);
   });
 
   testWidgets('Admin bearbeitet eine Anlage über den Dialog', (tester) async {
