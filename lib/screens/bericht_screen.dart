@@ -334,6 +334,7 @@ class _KomponenteZeile extends StatelessWidget {
                 child: Text(
                   '${komponente.nummer} - ${komponente.name} '
                   '(Stückzahl: ${komponente.stueckzahl})',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               _StatusChip(status: komponente.status),
@@ -344,18 +345,18 @@ class _KomponenteZeile extends StatelessWidget {
               komponente.beschreibung,
               style: TextStyle(color: Colors.grey[700], fontSize: 13),
             ),
-          if (komponente.letzteBemerkung != null &&
-              komponenteIstAuffaellig(komponente.status))
-            Text(
-              'Letzte Bemerkung: ${komponente.letzteBemerkung} '
-              '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
-              style: TextStyle(color: Colors.grey[700], fontSize: 13),
-            ),
           if (komponente.eigenschaften.isNotEmpty)
             Text(
               komponente.eigenschaften.entries
                   .map((eintrag) => '${eintrag.key}: ${eintrag.value}')
                   .join(' · '),
+              style: TextStyle(color: Colors.grey[700], fontSize: 13),
+            ),
+          if (komponente.letzteBemerkung != null &&
+              komponenteIstAuffaellig(komponente.status))
+            Text(
+              'Letzte Bemerkung: ${komponente.letzteBemerkung} '
+              '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
               style: TextStyle(color: Colors.grey[700], fontSize: 13),
             ),
           if (komponente.fotos.isNotEmpty)

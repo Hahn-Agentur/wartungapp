@@ -293,19 +293,6 @@ class BerichtPdfService {
                 ),
               ),
             ),
-          if (komponente.letzteBemerkung != null &&
-              komponenteIstAuffaellig(komponente.status))
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2),
-              child: pw.Text(
-                'Letzte Bemerkung: ${komponente.letzteBemerkung} '
-                '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
-                style: const pw.TextStyle(
-                  fontSize: 9,
-                  color: PdfColors.grey700,
-                ),
-              ),
-            ),
           if (komponente.eigenschaften.isNotEmpty)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 2),
@@ -313,6 +300,19 @@ class BerichtPdfService {
                 komponente.eigenschaften.entries
                     .map((eintrag) => '${eintrag.key}: ${eintrag.value}')
                     .join(' · '),
+                style: const pw.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ),
+          if (komponente.letzteBemerkung != null &&
+              komponenteIstAuffaellig(komponente.status))
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 2),
+              child: pw.Text(
+                'Letzte Bemerkung: ${komponente.letzteBemerkung} '
+                '(${formatiereZeitpunkt(komponente.letzteBemerkungAm)})',
                 style: const pw.TextStyle(
                   fontSize: 9,
                   color: PdfColors.grey700,
