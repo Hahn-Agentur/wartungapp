@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/anlagentyp.dart';
+import '../../models/komponenten_vorlage.dart';
+import '../../providers/komponentenvorlagen_provider.dart';
 import '../../providers/plan_symbole_provider.dart';
 
 class AnlagentypDialog extends ConsumerStatefulWidget {
@@ -14,12 +16,20 @@ class AnlagentypDialog extends ConsumerStatefulWidget {
 }
 
 class _Zeile {
-  _Zeile({String name = '', String stueckzahl = '1'})
-    : nameController = TextEditingController(text: name),
-      stueckzahlController = TextEditingController(text: stueckzahl);
+  _Zeile({
+    String name = '',
+    String stueckzahl = '1',
+    Map<String, dynamic> eigenschaften = const {},
+  }) : nameController = TextEditingController(text: name),
+       stueckzahlController = TextEditingController(text: stueckzahl),
+       eigenschaften = Map.of(eigenschaften);
 
   final TextEditingController nameController;
   final TextEditingController stueckzahlController;
+
+  /// Aus einer Komponentenvorlage übernommene Felder (nur Info, nicht
+  /// bearbeitbar).
+  final Map<String, dynamic> eigenschaften;
 
   void dispose() {
     nameController.dispose();
@@ -32,6 +42,7 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
   late final TextEditingController _beschreibungController;
   late final List<_Zeile> _zeilen;
   String _vorlageId = '';
+  bool _ausVorlagen = false;
 
   @override
   void initState() {
@@ -50,6 +61,7 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
         _Zeile(
           name: komponente.name,
           stueckzahl: komponente.stueckzahl.toString(),
+          eigenschaften: komponente.eigenschaften,
         ),
     ];
   }
@@ -88,6 +100,7 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
         AnlagentypKomponente(
           name: komponentenName,
           stueckzahl: anzahl < 1 ? 1 : anzahl,
+          eigenschaften: zeile.eigenschaften,
         ),
       );
     }
@@ -100,6 +113,62 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
         beschreibung: _beschreibungController.text.trim(),
         vorlageId: _vorlageId.isEmpty ? null : _vorlageId,
         komponenten: komponenten,
+      ),
+    );
+  }
+
+  /// Fügt eine Standardkomponente mit Name und Stückzahl 1 hinzu. Die Felder
+  /// der Vorlage werden als Info-Eigenschaften (Musterwerte) übernommen.
+  void _vorlageUebernehmen(KomponentenVorlage vorlage) {
+    setState(() {
+      _zeilen.add(
+        _Zeile(
+          name: vorlage.name,
+          stueckzahl: '1',
+          eigenschaften: {
+            for (final feld in vorlage.felder) feld.name: feld.muster,
+          },
+        ),
+      );
+    });
+  }
+
+  Widget _vorlagenAuswahl() {
+    final vorlagen =
+        ref.watch(komponentenvorlagenProvider).value ??
+        const <KomponentenVorlage>[];
+
+    if (vorlagen.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text('Keine Komponentenvorlagen vorhanden.'),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Autocomplete<KomponentenVorlage>(
+        displayStringForOption: (vorlage) => vorlage.name,
+        optionsBuilder: (wert) {
+          final suche = wert.text.toLowerCase().trim();
+          if (suche.isEmpty) return vorlagen;
+          return vorlagen.where(
+            (vorlage) => vorlage.name.toLowerCase().contains(suche),
+          );
+        },
+        onSelected: _vorlageUebernehmen,
+        fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
+          return TextField(
+            controller: controller,
+            focusNode: focusNode,
+            decoration: const InputDecoration(
+              labelText: 'Vorlage suchen',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => onSubmitted(),
+          );
+        },
       ),
     );
   }
@@ -177,41 +246,55 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
                     icon: const Icon(Icons.add),
                     label: const Text('Komponente'),
                   ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _ausVorlagen = !_ausVorlagen),
+                    icon: const Icon(Icons.bookmarks_outlined),
+                    label: const Text('Aus Vorlagen wählen'),
+                  ),
                 ],
               ),
+              if (_ausVorlagen) _vorlagenAuswahl(),
               for (var i = 0; i < _zeilen.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: _zeilen[i].nameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Name',
-                            isDense: true,
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextField(
+                              controller: _zeilen[i].nameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Name',
+                                isDense: true,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 110,
-                        child: TextField(
-                          controller: _zeilen[i].stueckzahlController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Stückzahl',
-                            isDense: true,
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 110,
+                            child: TextField(
+                              controller: _zeilen[i].stueckzahlController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Stückzahl',
+                                isDense: true,
+                              ),
+                            ),
                           ),
-                        ),
+                          IconButton(
+                            tooltip: 'Komponente entfernen',
+                            onPressed: () =>
+                                setState(() => _zeilen.removeAt(i).dispose()),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        tooltip: 'Komponente entfernen',
-                        onPressed: () =>
-                            setState(() => _zeilen.removeAt(i).dispose()),
-                        icon: const Icon(Icons.delete_outline),
-                      ),
+                      if (_zeilen[i].eigenschaften.isNotEmpty)
+                        _eigenschaftenInfo(_zeilen[i].eigenschaften),
                     ],
                   ),
                 ),
@@ -226,6 +309,44 @@ class _AnlagentypDialogState extends ConsumerState<AnlagentypDialog> {
         ),
         FilledButton(onPressed: _speichern, child: const Text('Speichern')),
       ],
+    );
+  }
+
+  /// Zeigt die aus einer Vorlage übernommenen Felder schreibgeschützt an.
+  Widget _eigenschaftenInfo(Map<String, dynamic> eigenschaften) {
+    final farbe = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 14, color: farbe),
+              const SizedBox(width: 4),
+              Text(
+                'Eigenschaften aus Vorlage (nur Info)',
+                style: TextStyle(fontSize: 11, color: farbe),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final eintrag in eigenschaften.entries)
+                Chip(
+                  label: Text('${eintrag.key}: ${eintrag.value}'),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: BorderSide(color: farbe.withValues(alpha: 0.4)),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

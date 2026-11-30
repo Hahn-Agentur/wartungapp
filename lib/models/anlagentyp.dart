@@ -5,6 +5,7 @@ class AnlagentypKomponente {
     this.nummer = '',
     this.stueckzahl = 1,
     this.beschreibung = '',
+    this.eigenschaften = const {},
   });
 
   final String? id;
@@ -13,12 +14,16 @@ class AnlagentypKomponente {
   final int stueckzahl;
   final String beschreibung;
 
+  /// Aus einer Komponentenvorlage übernommene Felder (Name → Musterwert).
+  final Map<String, dynamic> eigenschaften;
+
   AnlagentypKomponente copyWith({
     String? id,
     String? name,
     String? nummer,
     int? stueckzahl,
     String? beschreibung,
+    Map<String, dynamic>? eigenschaften,
   }) {
     return AnlagentypKomponente(
       id: id ?? this.id,
@@ -26,6 +31,7 @@ class AnlagentypKomponente {
       nummer: nummer ?? this.nummer,
       stueckzahl: stueckzahl ?? this.stueckzahl,
       beschreibung: beschreibung ?? this.beschreibung,
+      eigenschaften: eigenschaften ?? this.eigenschaften,
     );
   }
 }

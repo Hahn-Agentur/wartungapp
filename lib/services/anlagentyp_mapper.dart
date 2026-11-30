@@ -15,6 +15,7 @@ Anlagentyp anlagentypAusApi(Map<String, dynamic> json) {
           nummer: _textOder(eintrag['nummer'], ''),
           stueckzahl: _int(eintrag['stueckzahl'], fallback: 1),
           beschreibung: _textOder(eintrag['beschreibung'], ''),
+          eigenschaften: _map(eintrag['eigenschaften']),
         ),
     ],
   );
@@ -32,9 +33,15 @@ Map<String, dynamic> anlagentypZuApi(Anlagentyp typ) {
           'nummer': komponente.nummer,
           'stueckzahl': komponente.stueckzahl,
           'beschreibung': komponente.beschreibung,
+          'eigenschaften': komponente.eigenschaften,
         },
     ],
   };
+}
+
+Map<String, dynamic> _map(Object? wert) {
+  if (wert is Map<String, dynamic>) return wert;
+  return const {};
 }
 
 List<Map<String, dynamic>> _maps(Object? wert) {

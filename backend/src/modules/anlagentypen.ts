@@ -11,6 +11,7 @@ const komponentenEingabeSchema = z.object({
   nummer: z.string().max(200).default(''),
   stueckzahl: z.number().int().min(1).default(1),
   beschreibung: z.string().default(''),
+  eigenschaften: z.record(z.string(), z.unknown()).default({}),
 });
 
 const anlagentypSchema = z.object({
@@ -49,7 +50,8 @@ async function ladeKomponenten(
   anlagentypId: string,
 ): Promise<Record<string, unknown>[]> {
   const { rows } = await client.query<Record<string, unknown>>(
-    `SELECT id, name, nummer, stueckzahl, beschreibung, reihenfolge
+    `SELECT id, name, nummer, stueckzahl, beschreibung, eigenschaften,
+            reihenfolge
        FROM app.anlagentyp_komponenten
       WHERE anlagentyp_id = $1
       ORDER BY reihenfolge ASC, name ASC`,
@@ -73,14 +75,16 @@ async function speichereKomponenten(
   for (const komponente of komponenten) {
     await tx.query(
       `INSERT INTO app.anlagentyp_komponenten
-         (anlagentyp_id, name, nummer, stueckzahl, beschreibung, reihenfolge)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+         (anlagentyp_id, name, nummer, stueckzahl, beschreibung,
+          eigenschaften, reihenfolge)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [
         anlagentypId,
         komponente.name,
         komponente.nummer,
         komponente.stueckzahl,
         komponente.beschreibung,
+        JSON.stringify(komponente.eigenschaften),
         index++,
       ],
     );

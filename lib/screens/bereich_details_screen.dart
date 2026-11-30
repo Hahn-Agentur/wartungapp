@@ -65,6 +65,7 @@ class BereichDetailsScreen extends ConsumerWidget {
                   nummer: komponente.nummer,
                   stueckzahl: komponente.stueckzahl,
                   beschreibung: komponente.beschreibung,
+                  eigenschaften: komponente.eigenschaften,
                 ),
               );
             }

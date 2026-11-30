@@ -924,7 +924,7 @@ describe('Anlagentypen', () => {
         name: 'Rollenbahn',
         beschreibung: 'Fördertechnik',
         komponenten: [
-          { name: 'Motor', stueckzahl: 1 },
+          { name: 'Motor', stueckzahl: 1, eigenschaften: { Leistung: '5 kW' } },
           { name: 'Antriebskette', stueckzahl: 2 },
           { name: 'Transportrollen', stueckzahl: 12 },
         ],
@@ -934,6 +934,9 @@ describe('Anlagentypen', () => {
     expect(erstellt.body.komponenten).toHaveLength(3);
     expect(erstellt.body.komponenten[0].name).toBe('Motor');
     expect(erstellt.body.komponenten[0].nummer).toBe('');
+    expect(erstellt.body.komponenten[0].eigenschaften).toEqual({
+      Leistung: '5 kW',
+    });
     const typId = erstellt.body.id as string;
 
     const liste = await request(app)
@@ -953,11 +956,16 @@ describe('Anlagentypen', () => {
       .send({
         name: 'Rollenbahn',
         beschreibung: '',
-        komponenten: [{ name: 'Motor', stueckzahl: 1 }],
+        komponenten: [
+          { name: 'Motor', stueckzahl: 1, eigenschaften: { Hersteller: 'Siemens' } },
+        ],
       });
 
     expect(geaendert.status).toBe(200);
     expect(geaendert.body.komponenten).toHaveLength(1);
+    expect(geaendert.body.komponenten[0].eigenschaften).toEqual({
+      Hersteller: 'Siemens',
+    });
 
     const verboten = await request(app)
       .post('/api/anlagentypen')
