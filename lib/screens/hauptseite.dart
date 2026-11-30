@@ -6,8 +6,10 @@ import '../providers/auth_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/statistik_provider.dart';
+import '../providers/sync_konflikte_provider.dart';
 import '../providers/sync_provider.dart';
 import '../services/api_client.dart';
+import '../widgets/dialogs/sync_konflikte_dialog.dart';
 import 'anlagen_screen.dart';
 import 'berichte_screen.dart';
 import 'benutzer_screen.dart';
@@ -163,6 +165,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
     setState(() => _laedt = true);
     final fehler = await ref.read(kundenProvider.notifier).aktualisieren();
     ref.invalidate(statistikProvider);
+    ref.invalidate(syncKonflikteProvider);
     await ref.read(syncStatusProvider.notifier).aktualisieren();
 
     if (!mounted) return;
@@ -209,6 +212,7 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
     final syncStand = ref.watch(syncStatusProvider).value;
     final ausstehend = syncStand?.ausstehend ?? 0;
     final offline = syncStand?.offline ?? false;
+    final konflikte = ref.watch(syncKonflikteProvider).value?.length ?? 0;
 
     return Container(
       height: 75,
@@ -221,6 +225,21 @@ class _KopfzeileState extends ConsumerState<_Kopfzeile> {
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
           ),
           const Spacer(),
+          if (konflikte > 0)
+            IconButton(
+              tooltip: '$konflikte Sync-Konflikt(e)',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const SyncKonflikteDialog(),
+              ),
+              icon: Badge.count(
+                count: konflikte,
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.orange,
+                ),
+              ),
+            ),
           Badge.count(
             count: ausstehend,
             isLabelVisible: ausstehend > 0,
