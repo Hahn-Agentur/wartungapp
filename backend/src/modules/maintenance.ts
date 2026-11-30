@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { Router, type RequestHandler } from 'express';
@@ -11,6 +10,7 @@ import type { Benutzer } from '../auth/types.js';
 import { env } from '../config/env.js';
 import type { Database } from '../db/pool.js';
 import { protokolliere } from '../lib/changelog.js';
+import { loescheFoto, sendeFoto, speichereFoto } from '../lib/foto-speicher.js';
 import {
   asyncHandler,
   HttpError,
@@ -463,20 +463,8 @@ export function erzeugeMaintenanceRouter(
   // FOTOS
   // ----------------------------------------------------------
 
-  const uploadVerzeichnis = path.resolve(env.UPLOAD_DIR);
-  fs.mkdirSync(uploadVerzeichnis, { recursive: true });
-
   const upload = multer({
-    storage: multer.diskStorage({
-      destination: uploadVerzeichnis,
-      filename: (_req, datei, cb) => {
-        const endung = path.extname(datei.originalname).toLowerCase();
-        const sichereEndung = /^\.(jpe?g|png|webp|heic)$/.test(endung)
-          ? endung
-          : '.jpg';
-        cb(null, `${crypto.randomUUID()}${sichereEndung}`);
-      },
-    }),
+    storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 },
     fileFilter: (_req, datei, cb) => {
       if (!datei.mimetype.startsWith('image/')) {
@@ -497,7 +485,12 @@ export function erzeugeMaintenanceRouter(
 
       const eingabe = validiere(fotoEingabeSchema, req.body);
       const benutzer = aktuellerBenutzer(res);
-      const dateipfad = req.file.path;
+      const endung = path.extname(req.file.originalname).toLowerCase();
+      const dateipfad = await speichereFoto(
+        req.file.buffer,
+        req.file.mimetype,
+        endung,
+      );
 
       try {
         const ergebnis = await db.transaction(async (tx) => {
@@ -554,6 +547,9 @@ export function erzeugeMaintenanceRouter(
               [eingabe.clientFotoId],
             );
             foto = vorhanden.rows[0];
+
+            // Neu gespeicherte Datei ist ein Duplikat → wieder entfernen.
+            if (foto) await loescheFoto(dateipfad);
           }
 
           if (!foto) {
@@ -575,7 +571,7 @@ export function erzeugeMaintenanceRouter(
 
         res.status(201).json(ergebnis);
       } catch (fehler) {
-        fs.rm(dateipfad, { force: true }, () => {});
+        await loescheFoto(dateipfad);
         throw fehler;
       }
     }),
@@ -631,8 +627,7 @@ export function erzeugeMaintenanceRouter(
         throw new HttpError(404, 'Foto nicht gefunden');
       }
 
-      res.type(foto.mime_typ);
-      res.sendFile(path.resolve(foto.dateipfad));
+      await sendeFoto(res, foto.dateipfad, foto.mime_typ);
     }),
   );
 

@@ -22,6 +22,10 @@ const envSchema = z.object({
   JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(12 * 60 * 60),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
+  // Optionaler Objektspeicher (Supabase Storage). Ohne Angabe: lokales Verzeichnis.
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().min(1).default('fotos'),
 });
 
 export type Env = z.infer<typeof envSchema>;
