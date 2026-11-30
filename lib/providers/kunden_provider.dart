@@ -343,7 +343,15 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
           }
 
           final serverKey = anlage.serverFotoPfad;
-          if (serverKey == null) continue;
+
+          if (serverKey == null) {
+            // Lokal vorhandenes Foto, das (noch) nicht auf dem Server ist → hochladen.
+            final lokalerPfad = ergebnis[id];
+            if (lokalerPfad != null && File(lokalerPfad).existsSync()) {
+              await _anlageFotoHochladen(id, lokalerPfad);
+            }
+            continue;
+          }
 
           final lokalerPfad = ergebnis[id];
           if (lokalerPfad != null && File(lokalerPfad).existsSync()) continue;
