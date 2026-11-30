@@ -24,6 +24,13 @@ abstract class AnlagenFotoService {
   /// neuen Pfad. Ein bisheriges Foto derselben Anlage wird entfernt.
   Future<String> speichere(String anlagenId, String quellPfad);
 
+  /// Speichert heruntergeladene Bilddaten lokal (Server-Foto-Cache).
+  Future<String> speichereBytes(
+    String anlagenId,
+    List<int> bytes,
+    String endung,
+  );
+
   /// Entfernt den Metadateneintrag und die zugehörige Datei.
   Future<void> entferne(String anlagenId, String? pfad);
 }
@@ -97,6 +104,29 @@ class LokalerAnlagenFotoService implements AnlagenFotoService {
     }
 
     return ziel.path;
+  }
+
+  @override
+  Future<String> speichereBytes(
+    String anlagenId,
+    List<int> bytes,
+    String endung,
+  ) async {
+    final normalisiert = endung.toLowerCase();
+    final sichereEndung = _erlaubteEndungen.contains(normalisiert)
+        ? normalisiert
+        : '.jpg';
+
+    final verzeichnis = await _fotoVerzeichnis();
+    final zielPfad = p.join(
+      verzeichnis.path,
+      '$anlagenId-${const Uuid().v4()}$sichereEndung',
+    );
+
+    await File(zielPfad).writeAsBytes(bytes, flush: true);
+    await _datenbank.anlagenFotoSpeichern(anlagenId, zielPfad);
+
+    return zielPfad;
   }
 
   @override

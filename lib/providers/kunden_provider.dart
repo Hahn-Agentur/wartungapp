@@ -70,6 +70,10 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final mitLokal = _wendeOutboxAn(snapshot, outbox);
     final kunden = kundenAusSnapshot(mitLokal);
     final fotoPfade = await _fotoService.ladePfade();
+    final anlagenFotoPfade = await _synchronisiereAnlagenFotos(
+      kunden,
+      fotoPfade,
+    );
 
     final bekannteKomponentenIds = <String>{
       for (final kunde in kunden)
@@ -104,7 +108,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
                   for (final anlage in bereich.anlagen)
                     _anlageMitLokalenDaten(
                       anlage,
-                      fotoPfade,
+                      anlagenFotoPfade,
                       fotosProKomponente,
                     ),
                 ],
@@ -310,6 +314,87 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
       'image/heic' || 'image/heif' => '.heic',
       _ => '.jpg',
     };
+  }
+
+  /// Lädt fehlende Anlagenfotos vom Server (Cache) und sendet lokal gesetzte,
+  /// noch nicht hochgeladene Fotos nach.
+  Future<Map<String, String>> _synchronisiereAnlagenFotos(
+    List<Kunde> kunden,
+    Map<String, String> pfade,
+  ) async {
+    final ergebnis = {...pfade};
+
+    for (final kunde in kunden) {
+      for (final bereich in kunde.bereiche) {
+        for (final anlage in bereich.anlagen) {
+          final id = anlage.id;
+          if (id == null) continue;
+
+          if (await _db.anlagenFotoIstPending(id)) {
+            final lokalerPfad = ergebnis[id];
+
+            if (lokalerPfad != null && File(lokalerPfad).existsSync()) {
+              final key = await _anlageFotoHochladen(id, lokalerPfad);
+              if (key != null) {
+                await _db.anlagenFotoPendingSetzen(id, false);
+              }
+            }
+            continue;
+          }
+
+          final serverKey = anlage.serverFotoPfad;
+          if (serverKey == null) continue;
+
+          final lokalerPfad = ergebnis[id];
+          if (lokalerPfad != null && File(lokalerPfad).existsSync()) continue;
+
+          final neu = await _anlageFotoHerunterladen(id, serverKey);
+          if (neu != null) ergebnis[id] = neu;
+        }
+      }
+    }
+
+    return ergebnis;
+  }
+
+  Future<String?> _anlageFotoHochladen(String anlagenId, String pfad) async {
+    try {
+      final antwort = await _api.postMultipart(
+        '/api/anlagen/$anlagenId/foto',
+        dateiFeld: 'foto',
+        dateiPfad: pfad,
+        felder: const {},
+      );
+
+      final wert = antwort['fotoPfad'];
+      return wert is String && wert.isNotEmpty ? wert : null;
+    } catch (_) {
+      // Offline/Fehler: bleibt lokal und wird beim nächsten Laden erneut versucht.
+      return null;
+    }
+  }
+
+  Future<String?> _anlageFotoHerunterladen(
+    String anlagenId,
+    String serverKey,
+  ) async {
+    try {
+      final bytes = await _api.getBytes('/api/anlagen/$anlagenId/foto/datei');
+      if (bytes.isEmpty) return null;
+
+      return await _fotoService.speichereBytes(
+        anlagenId,
+        bytes,
+        _endungAusSchluessel(serverKey),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _endungAusSchluessel(String schluessel) {
+    final punkt = schluessel.lastIndexOf('.');
+    return punkt >= 0 ? schluessel.substring(punkt) : '.jpg';
   }
 
   List<Map<String, dynamic>> _maps(Object? wert) {
@@ -631,11 +716,17 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final eintrag = _anlageMitId(anlagenId);
     final neuerPfad = await _fotoService.speichere(anlagenId, quellPfad);
 
+    final serverKey = await _anlageFotoHochladen(anlagenId, neuerPfad);
+    await _db.anlagenFotoPendingSetzen(anlagenId, serverKey == null);
+
     _ersetzeAnlage(
       eintrag.kundenIndex,
       eintrag.bereichIndex,
       eintrag.anlagenIndex,
-      eintrag.anlage.copyWith(fotoPfad: neuerPfad),
+      eintrag.anlage.copyWith(
+        fotoPfad: neuerPfad,
+        serverFotoPfad: serverKey ?? eintrag.anlage.serverFotoPfad,
+      ),
     );
   }
 
@@ -643,6 +734,13 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final eintrag = _anlageMitId(anlagenId);
 
     await _fotoService.entferne(anlagenId, eintrag.anlage.fotoPfad);
+    await _db.anlagenFotoPendingSetzen(anlagenId, false);
+
+    try {
+      await _api.delete('/api/anlagen/$anlagenId/foto');
+    } catch (_) {
+      // Offline: Serverfoto bleibt vorerst erhalten.
+    }
 
     _ersetzeAnlage(
       eintrag.kundenIndex,

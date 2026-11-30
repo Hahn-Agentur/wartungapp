@@ -102,7 +102,7 @@ Anlage anlageAusApi(Map<String, dynamic> json) {
     typ: _textOder(json['typ'], ''),
     beschreibung: _textOder(json['beschreibung'], ''),
     revision: _int(json['revision'], fallback: 1),
-    fotoPfad: _text(json['fotoPfad']),
+    serverFotoPfad: _text(json['fotoPfad']),
   );
 }
 

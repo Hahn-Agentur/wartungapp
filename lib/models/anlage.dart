@@ -11,6 +11,7 @@ class Anlage {
     required this.beschreibung,
     this.revision = 1,
     this.fotoPfad,
+    this.serverFotoPfad,
     this.komponenten = const [],
   });
 
@@ -21,7 +22,12 @@ class Anlage {
   final String typ;
   final String beschreibung;
   final int revision;
+
+  /// Lokaler Pfad zum (evtl. gecachten) Anlagenfoto.
   final String? fotoPfad;
+
+  /// Server-/Storage-Schlüssel des Anlagenfotos (aus dem Snapshot).
+  final String? serverFotoPfad;
   final List<AnlagenKomponente> komponenten;
 
   bool get hatKomponenten => komponenten.isNotEmpty;
@@ -54,6 +60,7 @@ class Anlage {
     String? beschreibung,
     int? revision,
     String? fotoPfad,
+    String? serverFotoPfad,
     List<AnlagenKomponente>? komponenten,
   }) {
     return Anlage(
@@ -65,6 +72,7 @@ class Anlage {
       beschreibung: beschreibung ?? this.beschreibung,
       revision: revision ?? this.revision,
       fotoPfad: fotoPfad ?? this.fotoPfad,
+      serverFotoPfad: serverFotoPfad ?? this.serverFotoPfad,
       komponenten: komponenten ?? this.komponenten,
     );
   }

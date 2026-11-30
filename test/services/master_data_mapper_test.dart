@@ -24,4 +24,20 @@ void main() {
 
     expect(json, {'neuerStatus': 'inBeobachtung', 'bemerkung': 'Prüfen'});
   });
+
+  test('Anlage liest das Server-Foto als serverFotoPfad', () {
+    final anlage = anlageAusApi(const {
+      'id': 'a-1',
+      'bereicheId': 'b-1',
+      'name': 'Presse',
+      'nummer': 'A-1',
+      'typ': 'Presse',
+      'beschreibung': '',
+      'revision': 2,
+      'fotoPfad': 'fotos/abc.png',
+    });
+
+    expect(anlage.serverFotoPfad, 'fotos/abc.png');
+    expect(anlage.fotoPfad, isNull);
+  });
 }

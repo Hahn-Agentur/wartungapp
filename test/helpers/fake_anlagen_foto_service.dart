@@ -17,6 +17,18 @@ class FakeAnlagenFotoService implements AnlagenFotoService {
   }
 
   @override
+  Future<String> speichereBytes(
+    String anlagenId,
+    List<int> bytes,
+    String endung,
+  ) async {
+    _zaehler++;
+    final ziel = 'fake://anlagenfoto/$anlagenId-$_zaehler$endung';
+    pfade[anlagenId] = ziel;
+    return ziel;
+  }
+
+  @override
   Future<void> entferne(String anlagenId, String? pfad) async {
     pfade.remove(anlagenId);
   }

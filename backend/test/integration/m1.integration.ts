@@ -212,6 +212,40 @@ describe('Wartung und Historie', () => {
     expect(datei.status).toBe(200);
     expect(datei.headers['content-type']).toContain('image/png');
   });
+
+  it('speichert, liefert und löscht ein Anlagenfoto', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    const hochladen = await request(app)
+      .post(`/api/anlagen/${anlagenId}/foto`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .attach('foto', png, 'anlage.png');
+
+    expect(hochladen.status).toBe(200);
+    expect(typeof hochladen.body.fotoPfad).toBe('string');
+
+    const datei = await request(app)
+      .get(`/api/anlagen/${anlagenId}/foto/datei`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(datei.status).toBe(200);
+    expect(datei.headers['content-type']).toContain('image/png');
+
+    const loeschen = await request(app)
+      .delete(`/api/anlagen/${anlagenId}/foto`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(loeschen.status).toBe(200);
+
+    const danach = await request(app)
+      .get(`/api/anlagen/${anlagenId}/foto/datei`)
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(danach.status).toBe(404);
+  });
 });
 
 describe('Synchronisierung', () => {

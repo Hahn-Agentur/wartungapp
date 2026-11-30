@@ -631,5 +631,157 @@ export function erzeugeMaintenanceRouter(
     }),
   );
 
+  // ----------------------------------------------------------
+  // ANLAGENFOTO (zentral, in Supabase Storage)
+  // ----------------------------------------------------------
+
+  const mimeFuerPfad = (pfad: string): string => {
+    const unten = pfad.toLowerCase();
+    if (unten.endsWith('.png')) return 'image/png';
+    if (unten.endsWith('.webp')) return 'image/webp';
+    if (unten.endsWith('.heic') || unten.endsWith('.heif')) return 'image/heic';
+    return 'image/jpeg';
+  };
+
+  router.post(
+    '/api/anlagen/:id/foto',
+    upload.single('foto'),
+    asyncHandler(async (req, res) => {
+      if (!req.file) {
+        throw new HttpError(400, 'Datei "foto" fehlt');
+      }
+
+      const id = validiere(z.string().uuid(), req.params.id);
+      const benutzer = aktuellerBenutzer(res);
+      const endung = path.extname(req.file.originalname).toLowerCase();
+      const key = await speichereFoto(
+        req.file.buffer,
+        req.file.mimetype,
+        endung,
+      );
+
+      try {
+        const ergebnis = await db.transaction(async (tx) => {
+          const vorhanden = await tx.query<{
+            foto_pfad: string | null;
+            revision: number;
+          }>(
+            `SELECT foto_pfad, revision FROM app.anlagen
+              WHERE id = $1 AND geloescht_am IS NULL`,
+            [id],
+          );
+
+          if (!vorhanden.rows[0]) {
+            throw new HttpError(404, 'Anlage nicht gefunden');
+          }
+
+          const altesFoto = vorhanden.rows[0].foto_pfad;
+
+          const aktualisiert = await tx.query<Record<string, unknown>>(
+            `UPDATE app.anlagen
+                SET foto_pfad = $1, revision = revision + 1,
+                    aktualisiert_am = now()
+              WHERE id = $2
+              RETURNING *`,
+            [key, id],
+          );
+          const zeile = aktualisiert.rows[0]!;
+          const api = zuApi(zeile, ressourceFuer('anlage'));
+
+          await protokolliere(tx, {
+            entity: 'anlage',
+            entityId: id,
+            operation: 'upsert',
+            revision: zeile.revision as number,
+            payload: api,
+            akteurId: benutzer.id,
+          });
+
+          if (altesFoto && altesFoto !== key) {
+            await loescheFoto(altesFoto);
+          }
+
+          return api;
+        });
+
+        res.status(200).json(ergebnis);
+      } catch (fehler) {
+        await loescheFoto(key);
+        throw fehler;
+      }
+    }),
+  );
+
+  router.delete(
+    '/api/anlagen/:id/foto',
+    asyncHandler(async (req, res) => {
+      const id = validiere(z.string().uuid(), req.params.id);
+      const benutzer = aktuellerBenutzer(res);
+
+      const ergebnis = await db.transaction(async (tx) => {
+        const vorhanden = await tx.query<{ foto_pfad: string | null }>(
+          `SELECT foto_pfad FROM app.anlagen
+            WHERE id = $1 AND geloescht_am IS NULL`,
+          [id],
+        );
+
+        if (!vorhanden.rows[0]) {
+          throw new HttpError(404, 'Anlage nicht gefunden');
+        }
+
+        const altesFoto = vorhanden.rows[0].foto_pfad;
+
+        const aktualisiert = await tx.query<Record<string, unknown>>(
+          `UPDATE app.anlagen
+              SET foto_pfad = NULL, revision = revision + 1,
+                  aktualisiert_am = now()
+            WHERE id = $1
+            RETURNING *`,
+          [id],
+        );
+        const zeile = aktualisiert.rows[0]!;
+        const api = zuApi(zeile, ressourceFuer('anlage'));
+
+        await protokolliere(tx, {
+          entity: 'anlage',
+          entityId: id,
+          operation: 'upsert',
+          revision: zeile.revision as number,
+          payload: api,
+          akteurId: benutzer.id,
+        });
+
+        if (altesFoto) {
+          await loescheFoto(altesFoto);
+        }
+
+        return api;
+      });
+
+      res.json(ergebnis);
+    }),
+  );
+
+  router.get(
+    '/api/anlagen/:id/foto/datei',
+    asyncHandler(async (req, res) => {
+      const id = validiere(z.string().uuid(), req.params.id);
+
+      const { rows } = await db.query<{ foto_pfad: string | null }>(
+        `SELECT foto_pfad FROM app.anlagen
+          WHERE id = $1 AND geloescht_am IS NULL`,
+        [id],
+      );
+
+      const pfad = rows[0]?.foto_pfad;
+
+      if (!pfad) {
+        throw new HttpError(404, 'Kein Anlagenfoto vorhanden');
+      }
+
+      await sendeFoto(res, pfad, mimeFuerPfad(pfad));
+    }),
+  );
+
   return router;
 }

@@ -210,6 +210,24 @@ class AppDatabase extends _$AppDatabase {
     )..where((t) => t.key.equals('$_anlagenFotoPraefix$anlagenId'))).go();
   }
 
+  static const _anlagenFotoPendingPraefix = 'anlagenfoto_pending:';
+
+  /// Ob ein lokal gesetztes Anlagenfoto noch zum Server hochgeladen werden muss.
+  Future<bool> anlagenFotoIstPending(String anlagenId) async {
+    final wert = await metaLesen('$_anlagenFotoPendingPraefix$anlagenId');
+    return wert == '1';
+  }
+
+  Future<void> anlagenFotoPendingSetzen(String anlagenId, bool pending) async {
+    final schluessel = '$_anlagenFotoPendingPraefix$anlagenId';
+
+    if (pending) {
+      await metaSchreiben(schluessel, '1');
+    } else {
+      await (delete(localMeta)..where((t) => t.key.equals(schluessel))).go();
+    }
+  }
+
   /// Liest einen lokalen Meta-Wert (z. B. eine Einstellung).
   Future<String?> metaLesen(String schluessel) async {
     final zeile = await (select(
