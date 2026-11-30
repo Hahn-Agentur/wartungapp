@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../models/benutzer.dart';
 
@@ -175,6 +176,19 @@ class ApiClient {
   Uri _uri(String pfad) =>
       Uri.parse('${baseUrl.replaceFirst(RegExp(r'/$'), '')}$pfad');
 
+  /// Bild-MIME-Typ anhand der Dateiendung (Fallback: `image/jpeg`).
+  static String _mimeFuerPfad(String pfad) {
+    final punkt = pfad.lastIndexOf('.');
+    final endung = punkt >= 0 ? pfad.substring(punkt).toLowerCase() : '';
+
+    return switch (endung) {
+      '.png' => 'image/png',
+      '.webp' => 'image/webp',
+      '.heic' || '.heif' => 'image/heic',
+      _ => 'image/jpeg',
+    };
+  }
+
   void close() => _client.close();
 
   Future<LoginErgebnis> anmelden(String email, String passwort) async {
@@ -280,7 +294,11 @@ class ApiClient {
 
       anfrage.fields.addAll(felder);
       anfrage.files.add(
-        await http.MultipartFile.fromPath(dateiFeld, dateiPfad),
+        await http.MultipartFile.fromPath(
+          dateiFeld,
+          dateiPfad,
+          contentType: MediaType.parse(_mimeFuerPfad(dateiPfad)),
+        ),
       );
 
       final gestreamt = await anfrage.send().timeout(dauer);

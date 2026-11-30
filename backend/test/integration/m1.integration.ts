@@ -219,10 +219,14 @@ describe('Wartung und Historie', () => {
       'base64',
     );
 
+    // Flutter-Clients senden `application/octet-stream`; die Endung muss reichen.
     const hochladen = await request(app)
       .post(`/api/anlagen/${anlagenId}/foto`)
       .set('authorization', `Bearer ${technikerToken}`)
-      .attach('foto', png, 'anlage.png');
+      .attach('foto', png, {
+        filename: 'anlage.png',
+        contentType: 'application/octet-stream',
+      });
 
     expect(hochladen.status).toBe(200);
     expect(typeof hochladen.body.fotoPfad).toBe('string');
@@ -245,6 +249,18 @@ describe('Wartung und Historie', () => {
       .set('authorization', `Bearer ${technikerToken}`);
 
     expect(danach.status).toBe(404);
+  });
+
+  it('lehnt Uploads ohne Bildendung ab', async () => {
+    const hochladen = await request(app)
+      .post(`/api/anlagen/${anlagenId}/foto`)
+      .set('authorization', `Bearer ${technikerToken}`)
+      .attach('foto', Buffer.from('kein bild'), {
+        filename: 'notiz.txt',
+        contentType: 'application/octet-stream',
+      });
+
+    expect(hochladen.status).toBe(400);
   });
 });
 

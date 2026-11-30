@@ -463,11 +463,41 @@ export function erzeugeMaintenanceRouter(
   // FOTOS
   // ----------------------------------------------------------
 
+  const bildEndungen = new Set([
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.heic',
+    '.heif',
+  ]);
+  const mimeNachEndung: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.heic': 'image/heic',
+    '.heif': 'image/heif',
+  };
+
+  /**
+   * Ermittelt den Bild-MIME-Typ. Manche Clients (z. B. `package:http` in
+   * Flutter) senden `application/octet-stream` – dann wird der Typ aus der
+   * Dateiendung abgeleitet.
+   */
+  const bildMimeTyp = (originalname: string, mimetype: string): string => {
+    if (mimetype.startsWith('image/')) return mimetype;
+    return mimeNachEndung[path.extname(originalname).toLowerCase()] ?? mimetype;
+  };
+
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 },
     fileFilter: (_req, datei, cb) => {
-      if (!datei.mimetype.startsWith('image/')) {
+      const endung = path.extname(datei.originalname).toLowerCase();
+      // `image/*` akzeptieren; zusätzlich `application/octet-stream`, wenn die
+      // Dateiendung ein bekanntes Bildformat ist (Flutter-Clients).
+      if (!datei.mimetype.startsWith('image/') && !bildEndungen.has(endung)) {
         cb(new HttpError(400, 'Nur Bilddateien sind erlaubt'));
         return;
       }
@@ -488,7 +518,7 @@ export function erzeugeMaintenanceRouter(
       const endung = path.extname(req.file.originalname).toLowerCase();
       const dateipfad = await speichereFoto(
         req.file.buffer,
-        req.file.mimetype,
+        bildMimeTyp(req.file.originalname, req.file.mimetype),
         endung,
       );
 
@@ -531,7 +561,7 @@ export function erzeugeMaintenanceRouter(
               eingabe.historieId ?? null,
               komponente.rows[0].anlagen_id,
               dateipfad,
-              req.file!.mimetype,
+              bildMimeTyp(req.file!.originalname, req.file!.mimetype),
               eingabe.beschreibung ?? '',
               eingabe.aufgenommenAm ?? new Date(),
               benutzer.id,
@@ -656,7 +686,7 @@ export function erzeugeMaintenanceRouter(
       const endung = path.extname(req.file.originalname).toLowerCase();
       const key = await speichereFoto(
         req.file.buffer,
-        req.file.mimetype,
+        bildMimeTyp(req.file.originalname, req.file.mimetype),
         endung,
       );
 
