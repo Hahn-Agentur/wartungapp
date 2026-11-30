@@ -18,6 +18,7 @@ const envSchema = z.object({
     .min(1)
     .default('postgres://wartung:wartung@localhost:5432/wartung'),
   DATABASE_SSL: boolAusEnv,
+  DB_POOL_MAX: z.coerce.number().int().positive().max(50).default(5),
   JWT_SECRET: z.string().min(16).default(DEV_SECRET),
   JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(12 * 60 * 60),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),

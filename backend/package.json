@@ -20,6 +20,7 @@
     "db:start": "node scripts/dev-db.mjs",
     "db:reset": "node scripts/db-reset.mjs",
     "db:seed": "tsx scripts/seed.ts",
+    "admin:anlegen": "tsx scripts/admin-anlegen.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {

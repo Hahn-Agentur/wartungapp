@@ -3,7 +3,7 @@ import { createDatabase, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 
 const pool = createPool(env.DATABASE_URL, {
-  max: 10,
+  max: env.DB_POOL_MAX,
   ssl: env.DATABASE_SSL,
 });
 const app = createApp({ db: createDatabase(pool) });
