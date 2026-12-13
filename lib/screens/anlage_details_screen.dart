@@ -542,7 +542,7 @@ class _Inhalt extends StatelessWidget {
           ),
         ],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,174 +640,157 @@ class _Inhalt extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 15),
-            Expanded(
-              child: anlage.komponenten.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.settings_outlined,
-                            size: 55,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Noch keine Komponenten vorhanden',
-                            style: TextStyle(fontSize: 18),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: anlage.komponenten.length,
-                      itemBuilder: (context, index) {
-                        final komponente = anlage.komponenten[index];
+            if (anlage.komponenten.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.settings_outlined,
+                      size: 55,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Noch keine Komponenten vorhanden',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: anlage.komponenten.length,
+                itemBuilder: (context, index) {
+                  final komponente = anlage.komponenten[index];
 
-                        return Card(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ListTile(
-                                contentPadding: const EdgeInsets.all(14),
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.settings),
-                                ),
-                                title: Text(
-                                  komponente.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 17,
+                  return Card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListTile(
+                          contentPadding: const EdgeInsets.all(14),
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.settings),
+                          ),
+                          title: Text(
+                            komponente.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Nr.: ${komponente.nummer}'),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Stückzahl: ${komponente.stueckzahl}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                                 ),
-                                subtitle: Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                if (komponente.eigenschaften.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
                                     children: [
-                                      Text('Nr.: ${komponente.nummer}'),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Stückzahl: ${komponente.stueckzahl}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                      for (final eintrag
+                                          in komponente.eigenschaften.entries)
+                                        Chip(
+                                          label: Text(
+                                            '${eintrag.key}: '
+                                            '${eintrag.value}',
+                                          ),
+                                          visualDensity: VisualDensity.compact,
                                         ),
-                                      ),
-                                      if (komponente
-                                          .eigenschaften
-                                          .isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          children: [
-                                            for (final eintrag
-                                                in komponente
-                                                    .eigenschaften
-                                                    .entries)
-                                              Chip(
-                                                label: Text(
-                                                  '${eintrag.key}: '
-                                                  '${eintrag.value}',
-                                                ),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                              ),
-                                          ],
-                                        ),
-                                      ],
                                     ],
                                   ),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    StatusAnzeige(status: komponente.status),
-                                    if (darfBearbeiten ||
-                                        darfLoeschen(komponente)) ...[
-                                      const SizedBox(width: 25),
-                                      PopupMenuButton<String>(
-                                        onSelected: (aktion) {
-                                          if (aktion == 'status') {
-                                            komponenteStatusAendern(komponente);
-                                          } else if (aktion == 'bearbeiten') {
-                                            komponenteBearbeiten(komponente);
-                                          } else if (aktion == 'loeschen') {
-                                            komponenteLoeschen(komponente);
-                                          } else if (aktion == 'foto') {
-                                            komponenteFotoHinzufuegen(
-                                              komponente,
-                                            );
-                                          }
-                                        },
-                                        itemBuilder: (context) => [
-                                          const PopupMenuItem(
-                                            value: 'status',
-                                            child: Text('Status ändern'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'bearbeiten',
-                                            child: Text('Bearbeiten'),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'foto',
-                                            child: Text('Foto anhängen'),
-                                          ),
-                                          if (darfLoeschen(komponente))
-                                            const PopupMenuItem(
-                                              value: 'loeschen',
-                                              child: Text('Löschen'),
-                                            ),
-                                        ],
+                                ],
+                              ],
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              StatusAnzeige(status: komponente.status),
+                              if (darfBearbeiten ||
+                                  darfLoeschen(komponente)) ...[
+                                const SizedBox(width: 25),
+                                PopupMenuButton<String>(
+                                  onSelected: (aktion) {
+                                    if (aktion == 'status') {
+                                      komponenteStatusAendern(komponente);
+                                    } else if (aktion == 'bearbeiten') {
+                                      komponenteBearbeiten(komponente);
+                                    } else if (aktion == 'loeschen') {
+                                      komponenteLoeschen(komponente);
+                                    } else if (aktion == 'foto') {
+                                      komponenteFotoHinzufuegen(komponente);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'status',
+                                      child: Text('Status ändern'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'bearbeiten',
+                                      child: Text('Bearbeiten'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'foto',
+                                      child: Text('Foto anhängen'),
+                                    ),
+                                    if (darfLoeschen(komponente))
+                                      const PopupMenuItem(
+                                        value: 'loeschen',
+                                        child: Text('Löschen'),
                                       ),
-                                    ],
                                   ],
                                 ),
-                              ),
-                              if (komponente.fotos.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    14,
-                                    0,
-                                    14,
-                                    12,
-                                  ),
-                                  child: Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final foto in komponente.fotos)
-                                        ActionChip(
-                                          avatar: const Icon(
-                                            Icons.image_outlined,
-                                            size: 18,
-                                          ),
-                                          label: Text(
-                                            foto.beschreibung.isEmpty
-                                                ? 'Foto'
-                                                : foto.beschreibung,
-                                          ),
-                                          onPressed: () =>
-                                              komponenteFotoOeffnen(
-                                                komponente,
-                                                foto,
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
+                              ],
                             ],
                           ),
-                        );
-                      },
+                        ),
+                        if (komponente.fotos.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final foto in komponente.fotos)
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.image_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      foto.beschreibung.isEmpty
+                                          ? 'Foto'
+                                          : foto.beschreibung,
+                                    ),
+                                    onPressed: () =>
+                                        komponenteFotoOeffnen(komponente, foto),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-            ),
+                  );
+                },
+              ),
           ],
         ),
       ),
