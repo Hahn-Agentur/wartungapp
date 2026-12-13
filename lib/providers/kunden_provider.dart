@@ -17,6 +17,7 @@ import '../services/anlagen_foto_service.dart';
 import '../services/api_client.dart';
 import '../services/komponenten_foto_service.dart';
 import '../services/master_data_mapper.dart';
+import '../services/sync_delta.dart';
 import '../services/sync_service.dart';
 import 'anlagen_foto_provider.dart';
 import 'auth_provider.dart';
@@ -65,7 +66,7 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
   }
 
   Future<List<Kunde>> _lade() async {
-    final snapshot = await _ladeSnapshot();
+    final snapshot = await _ladeDaten();
     final outbox = await _db.outboxLaden();
     final mitLokal = _wendeOutboxAn(snapshot, outbox);
     final kunden = kundenAusSnapshot(mitLokal);
@@ -118,10 +119,64 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     ];
   }
 
-  Future<Map<String, dynamic>> _ladeSnapshot() async {
+  /// Lädt den aktuellen Datenstand: bevorzugt als Delta seit dem letzten
+  /// Cursor, sonst als vollständigen Snapshot. Offline kommt der Cache.
+  Future<Map<String, dynamic>> _ladeDaten() async {
+    final cursor = await _db.syncCursorLesen();
+    final cache = await _db.syncSnapshotLesen();
+    final zwischengespeichert = cache == null ? null : jsonDecode(cache);
+
+    if (cursor != null && zwischengespeichert is Map<String, dynamic>) {
+      try {
+        return await _ladeDelta(zwischengespeichert, cursor);
+      } on ApiException catch (fehler) {
+        // Offline → Cache. Andere Fehler → Voll-Snapshot darunter.
+        if (fehler.statusCode == 0) return zwischengespeichert;
+      }
+    }
+
+    return _ladeVollstaendig();
+  }
+
+  /// Holt Änderungen seit [cursor] und pflegt den Cache inkrementell.
+  Future<Map<String, dynamic>> _ladeDelta(
+    Map<String, dynamic> basis,
+    int cursor,
+  ) async {
+    var snapshot = basis;
+    var aktuellerCursor = cursor;
+
+    // Gegen Endlosschleifen bei fehlerhaften Servern abgesichert.
+    for (var i = 0; i < 200; i++) {
+      final antwort = await _api.syncChanges(since: aktuellerCursor);
+      final changes = antwort['changes'];
+
+      if (changes is List) {
+        // Löschungen sind serverseitig nicht vollständig protokolliert
+        // (Kaskaden) → sicherheitshalber komplett neu laden.
+        if (enthaeltLoeschung(changes)) return _ladeVollstaendig();
+
+        snapshot = wendeAenderungenAn(snapshot, changes);
+      }
+
+      final neuerCursor = antwort['nextCursor'];
+      if (neuerCursor is int) aktuellerCursor = neuerCursor;
+
+      if (antwort['hasMore'] != true) break;
+    }
+
+    snapshot = {...snapshot, 'cursor': aktuellerCursor};
+    await _db.syncSnapshotSchreiben(jsonEncode(snapshot));
+    await _db.syncCursorSchreiben(aktuellerCursor);
+    return snapshot;
+  }
+
+  /// Lädt den vollständigen Snapshot und schreibt Cache und Cursor.
+  Future<Map<String, dynamic>> _ladeVollstaendig() async {
     try {
       final snapshot = await _api.snapshot();
       await _db.syncSnapshotSchreiben(jsonEncode(snapshot));
+      await _db.syncCursorSchreiben(_cursorAus(snapshot));
       return snapshot;
     } on ApiException catch (fehler) {
       // Nur echte Offline-/Netzfehler (Status 0) fallen auf den Cache zurück.
@@ -134,6 +189,11 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
       rethrow;
     }
+  }
+
+  int _cursorAus(Map<String, dynamic> snapshot) {
+    final cursor = snapshot['cursor'];
+    return cursor is int ? cursor : 0;
   }
 
   Anlage _anlageMitLokalenDaten(

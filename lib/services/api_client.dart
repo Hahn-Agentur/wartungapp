@@ -220,6 +220,12 @@ class ApiClient {
 
   Future<Map<String, dynamic>> snapshot() => getJson('/api/sync/snapshot');
 
+  /// Lädt Änderungen seit dem Cursor [since] (Delta-Sync).
+  Future<Map<String, dynamic>> syncChanges({
+    required int since,
+    int limit = 200,
+  }) => getJson('/api/sync/changes?since=$since&limit=$limit');
+
   Future<bool> gesundheitPruefen() async {
     final antwort = await _geschuetzt(() => _client.get(_uri('/health')));
 

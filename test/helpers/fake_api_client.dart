@@ -202,8 +202,36 @@ class FakeApiClient extends ApiClient {
   ];
   int _zaehler = 0;
 
+  /// Antwort für den nächsten Delta-Sync (durch Tests steuerbar).
+  List<Map<String, dynamic>> syncChangesAntwort = const [];
+  int? letzterChangesCursor;
+  int snapshotAufrufe = 0;
+
   @override
-  Future<Map<String, dynamic>> snapshot() async => _snapshot;
+  Future<Map<String, dynamic>> snapshot() async {
+    snapshotAufrufe++;
+    return _snapshot;
+  }
+
+  @override
+  Future<Map<String, dynamic>> syncChanges({
+    required int since,
+    int limit = 200,
+  }) async {
+    letzterChangesCursor = since;
+
+    var maxSeq = since;
+    for (final change in syncChangesAntwort) {
+      final seq = change['seq'];
+      if (seq is int && seq > maxSeq) maxSeq = seq;
+    }
+
+    return {
+      'changes': syncChangesAntwort,
+      'nextCursor': maxSeq,
+      'hasMore': false,
+    };
+  }
 
   @override
   Future<Map<String, dynamic>> getJson(String pfad) async {

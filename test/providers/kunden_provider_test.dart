@@ -29,6 +29,16 @@ class _VerzoegerterApiClient extends FakeApiClient {
   var _aufrufe = 0;
 
   @override
+  Future<Map<String, dynamic>> syncChanges({
+    required int since,
+    int limit = 200,
+  }) async {
+    _aufrufe++;
+    if (_aufrufe > 1) await fertig.future;
+    return super.syncChanges(since: since, limit: limit);
+  }
+
+  @override
   Future<Map<String, dynamic>> snapshot() async {
     _aufrufe++;
     if (_aufrufe > 1) await fertig.future;
@@ -38,6 +48,14 @@ class _VerzoegerterApiClient extends FakeApiClient {
 
 class _FehlschlagenderSnapshotApiClient extends FakeApiClient {
   var _aufrufe = 0;
+
+  @override
+  Future<Map<String, dynamic>> syncChanges({
+    required int since,
+    int limit = 200,
+  }) async {
+    throw const ApiException(500, 'Serverfehler');
+  }
 
   @override
   Future<Map<String, dynamic>> snapshot() async {
@@ -235,6 +253,91 @@ void main() {
     expect(zustand.isLoading, isFalse);
     expect(zustand.hasValue, isTrue);
     expect(zustand.value, hasLength(2));
+  });
+
+  test('wendet Delta-Änderungen an und aktualisiert den Cursor', () async {
+    final api = FakeApiClient();
+    final eigenerContainer = containerMit(api);
+
+    await eigenerContainer.read(kundenProvider.future);
+    expect(api.snapshotAufrufe, 1);
+
+    api.syncChangesAntwort = [
+      {
+        'seq': 4,
+        'entity': 'kunde',
+        'entityId': 'kunde-1',
+        'operation': 'upsert',
+        'revision': 2,
+        'payload': {
+          'id': 'kunde-1',
+          'name': 'Muster Industrie GmbH (neu)',
+          'nummer': 'K-1001',
+          'adresse': '',
+          'ansprechpartner': '',
+          'telefon': '',
+          'email': '',
+          'revision': 2,
+        },
+      },
+      {
+        'seq': 5,
+        'entity': 'komponente',
+        'entityId': 'komponente-9',
+        'operation': 'upsert',
+        'revision': 1,
+        'payload': {
+          'id': 'komponente-9',
+          'anlagenId': 'anlage-1',
+          'name': 'Neue Komponente',
+          'nummer': 'K-09',
+          'stueckzahl': 1,
+          'beschreibung': '',
+          'status': 'inOrdnung',
+          'revision': 1,
+        },
+      },
+    ];
+
+    await eigenerContainer.read(kundenProvider.notifier).aktualisieren();
+
+    // Kein Voll-Snapshot, nur Delta seit dem gespeicherten Cursor.
+    expect(api.snapshotAufrufe, 1);
+    expect(api.letzterChangesCursor, 3);
+
+    final geladen = await eigenerContainer.read(kundenProvider.future);
+    final kunde = geladen.firstWhere((k) => k.id == 'kunde-1');
+    expect(kunde.name, 'Muster Industrie GmbH (neu)');
+    expect(
+      kunde.bereiche[0].anlagen[0].komponenten.map((k) => k.id),
+      contains('komponente-9'),
+    );
+
+    expect(await datenbank.syncCursorLesen(), 5);
+  });
+
+  test('lädt bei Löschungen den vollständigen Snapshot', () async {
+    final api = FakeApiClient();
+    final eigenerContainer = containerMit(api);
+
+    await eigenerContainer.read(kundenProvider.future);
+    expect(api.snapshotAufrufe, 1);
+
+    api.syncChangesAntwort = [
+      {
+        'seq': 4,
+        'entity': 'kunde',
+        'entityId': 'kunde-2',
+        'operation': 'delete',
+        'revision': 2,
+        'payload': {'id': 'kunde-2'},
+      },
+    ];
+
+    await eigenerContainer.read(kundenProvider.notifier).aktualisieren();
+
+    // Löschung einer gecachten Entität → kompletter Snapshot.
+    expect(api.snapshotAufrufe, 2);
   });
 
   test('legt Kunde, Bereich, Anlage und Komponente an', () async {
