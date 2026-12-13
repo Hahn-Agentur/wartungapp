@@ -19,6 +19,7 @@ import 'package:wartungs_app/providers/anlagen_foto_provider.dart';
 import 'package:wartungs_app/providers/auth_provider.dart';
 import 'package:wartungs_app/providers/komponenten_foto_provider.dart';
 import 'package:wartungs_app/providers/server_provider.dart';
+import 'package:wartungs_app/screens/alle_berichte_screen.dart';
 import 'package:wartungs_app/screens/anlagen_screen.dart';
 import 'package:wartungs_app/screens/berichte_screen.dart';
 import 'package:wartungs_app/screens/bericht_screen.dart';
@@ -1742,6 +1743,124 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Noch keine Berichte erstellt.'), findsOneWidget);
+  });
+
+  testWidgets('Alle Berichte anzeigen und Suche filtert', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const WartungsApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Berichte'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final berichtDropdowns = find.descendant(
+      of: find.byType(BerichteScreen),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+
+    await tester.tap(berichtDropdowns.at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Muster Industrie GmbH').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(berichtDropdowns.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Produktion').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Bericht erstellen'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Alle Berichte anzeigen'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlleBerichteScreen), findsOneWidget);
+    expect(
+      find.textContaining('Muster Industrie GmbH - Produktion'),
+      findsOneWidget,
+    );
+
+    final suchfeld = find.descendant(
+      of: find.byType(AlleBerichteScreen),
+      matching: find.byType(TextField),
+    );
+
+    await tester.enterText(suchfeld, 'gibtsnicht');
+    await tester.pumpAndSettle();
+    expect(find.text('Keine Berichte gefunden.'), findsOneWidget);
+
+    await tester.enterText(suchfeld, 'Produktion');
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Muster Industrie GmbH - Produktion'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Berichte-Übersicht zeigt nur die letzten 10 Berichte', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final datenbank = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(datenbank.close);
+
+    for (var i = 1; i <= 11; i++) {
+      await datenbank.berichtSpeichern(
+        BerichteCompanion.insert(
+          kundeName: 'Kunde ${i.toString().padLeft(2, '0')}',
+          bereichName: 'Bereich',
+          erstelltAm: DateTime(2026, 1, i),
+          daten: '{}',
+        ),
+      );
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(datenbank),
+        ],
+        child: const MaterialApp(home: Scaffold(body: BerichteScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Die 10 neuesten Berichte sind sichtbar, der älteste nicht.
+    expect(find.textContaining('Kunde 11'), findsOneWidget);
+    expect(find.textContaining('Kunde 02'), findsOneWidget);
+    expect(find.textContaining('Kunde 01'), findsNothing);
   });
 
   testWidgets('Komponentenfoto als Anhang und Vorschau', (tester) async {

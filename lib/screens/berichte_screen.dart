@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/status_farben.dart';
 import '../core/format.dart';
-import '../models/bericht.dart';
 import '../models/kunde.dart';
 import '../providers/bericht_provider.dart';
 import '../providers/kunden_provider.dart';
 import '../services/api_client.dart';
-import 'bericht_screen.dart';
+import '../widgets/bericht_kachel.dart';
+import 'alle_berichte_screen.dart';
+
+/// Anzahl der zuletzt erstellten Berichte auf der Übersicht.
+const _vorschauAnzahl = 10;
 
 class BerichteScreen extends ConsumerStatefulWidget {
   const BerichteScreen({super.key});
@@ -90,46 +93,10 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
     );
   }
 
-  Future<void> _loeschen(Bericht bericht) async {
-    final id = bericht.id;
-    if (id == null) return;
-
-    final bestaetigt = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Bericht löschen?'),
-        content: Text(
-          'Möchtest du den Bericht "${bericht.kundeName} - '
-          '${bericht.bereichName}" wirklich löschen?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Abbrechen'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Löschen'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted || bestaetigt != true) return;
-
-    final fehler = await ref.read(berichteProvider.notifier).loeschen(id);
-
-    if (!mounted || fehler == null) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$fehler'), backgroundColor: farbeGefahr),
-    );
-  }
-
-  void _anschauen(Bericht bericht) {
+  void _alleAnzeigen() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => BerichtScreen(bericht: bericht)),
+      MaterialPageRoute(builder: (_) => const AlleBerichteScreen()),
     );
   }
 
@@ -138,7 +105,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
     final kundenAsync = ref.watch(kundenProvider);
     final berichteAsync = ref.watch(berichteProvider);
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,84 +269,46 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          Expanded(
-            child: berichteAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (fehler, _) => Center(child: Text('$fehler')),
-              data: (berichte) {
-                if (berichte.isEmpty) {
-                  return const Center(
-                    child: Text('Noch keine Berichte erstellt.'),
-                  );
-                }
-
-                return ListView.separated(
-                  itemCount: berichte.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final bericht = berichte[index];
-
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(14),
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.description),
-                        ),
-                        title: Text(
-                          '${bericht.kundeName} - ${bericht.bereichName}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Erstellt am '
-                              '${formatiereZeitpunkt(bericht.erstelltAm)}',
-                            ),
-                            Text('Zeitraum: ${_zeitraumText(bericht)}'),
-                          ],
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton.icon(
-                              onPressed: () => _anschauen(bericht),
-                              icon: const Icon(Icons.visibility),
-                              label: const Text('Anschauen'),
-                            ),
-                            IconButton(
-                              tooltip: 'Bericht löschen',
-                              onPressed: () => _loeschen(bericht),
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                color: farbeGefahr,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+          berichteAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (fehler, _) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text('$fehler'),
+            ),
+            data: (berichte) {
+              if (berichte.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('Noch keine Berichte erstellt.'),
                 );
-              },
+              }
+
+              final letzte = berichte.take(_vorschauAnzahl).toList();
+
+              return Column(
+                children: [
+                  for (final bericht in letzte) ...[
+                    BerichtKachel(bericht: bericht),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _alleAnzeigen,
+              icon: const Icon(Icons.list_alt),
+              label: const Text('Alle Berichte anzeigen'),
             ),
           ),
         ],
       ),
     );
   }
-}
-
-/// Zeitraum eines Berichts als Datum (ohne Uhrzeit).
-String _zeitraumText(Bericht bericht) {
-  final von = bericht.zeitraumVon;
-  final bis = bericht.zeitraumBis;
-
-  if (von == null && bis == null) return 'Gesamter Zeitraum';
-  if (von != null && bis != null) {
-    return '${formatiereDatum(von)} – ${formatiereDatum(bis)}';
-  }
-  if (von != null) return 'ab ${formatiereDatum(von)}';
-
-  return 'bis ${formatiereDatum(bis)}';
 }
