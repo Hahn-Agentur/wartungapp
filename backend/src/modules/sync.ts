@@ -81,6 +81,14 @@ export function erzeugeSyncRouter(
   router.get(
     '/api/sync/snapshot',
     asyncHandler(async (_req, res) => {
+      // Cursor VOR den Datenabfragen lesen: So ist garantiert, dass er nicht
+      // größer ist als der tatsächlich gelieferte Datenstand. Änderungen, die
+      // danach eintreffen, haben eine höhere `seq` und werden vom Delta-Sync
+      // (`/api/sync/changes`) nachgeliefert.
+      const cursor = await db.query<{ cursor: string | null }>(
+        'SELECT max(seq)::text AS cursor FROM app.aenderungslog',
+      );
+
       const daten: Record<string, unknown> = {};
       const schluessel: Record<string, string> = {
         kunde: 'kunden',
@@ -129,10 +137,6 @@ export function erzeugeSyncRouter(
         clientFotoId: zeile.client_foto_id,
         dateiUrl: `/api/fotos/${zeile.id as string}/datei`,
       }));
-
-      const cursor = await db.query<{ cursor: string | null }>(
-        'SELECT max(seq)::text AS cursor FROM app.aenderungslog',
-      );
 
       res.json({
         cursor: Number(cursor.rows[0]?.cursor ?? 0),

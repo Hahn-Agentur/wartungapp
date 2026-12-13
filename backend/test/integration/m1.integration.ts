@@ -370,6 +370,99 @@ describe('Synchronisierung', () => {
       serverRevision: 1,
     });
   });
+
+  it('liefert Änderungen seit einem Cursor', async () => {
+    const vorher = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+    const cursor = vorher.body.cursor as number;
+    expect(cursor).toBeGreaterThan(0);
+
+    const update = await request(app)
+      .post('/api/sync/push')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        deviceId: 'it-geraet',
+        operationen: [
+          {
+            clientOpId: 'it-op-changes-1',
+            entity: 'kunde',
+            entityId: kundenId,
+            operation: 'update',
+            baseRevision: 1,
+            payload: { name: 'Integration GmbH (geändert)' },
+          },
+        ],
+      });
+
+    expect(update.status).toBe(200);
+    expect(update.body.ergebnisse[0].status).toBe('applied');
+
+    const antwort = await request(app)
+      .get(`/api/sync/changes?since=${cursor}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body.hasMore).toBe(false);
+    expect(antwort.body.nextCursor).toBeGreaterThan(cursor);
+
+    const aenderung = antwort.body.changes.find(
+      (c: { entity: string; entityId: string }) =>
+        c.entity === 'kunde' && c.entityId === kundenId,
+    );
+
+    expect(aenderung).toBeDefined();
+    expect(aenderung.operation).toBe('upsert');
+    expect(aenderung.revision).toBe(2);
+    expect(aenderung.payload.name).toBe('Integration GmbH (geändert)');
+    expect(aenderung.seq).toBeGreaterThan(cursor);
+  });
+
+  it('liefert Löschungen als operation delete', async () => {
+    const bereich = await request(app)
+      .post('/api/bereiche')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ kundenId, name: 'Testbereich Löschen' });
+
+    expect(bereich.status).toBe(201);
+    const neueBereichId = bereich.body.id as string;
+
+    const snapshot = await request(app)
+      .get('/api/sync/snapshot')
+      .set('authorization', `Bearer ${adminToken}`);
+    const cursor = snapshot.body.cursor as number;
+
+    const loeschen = await request(app)
+      .delete(`/api/bereiche/${neueBereichId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(loeschen.status).toBe(204);
+
+    const antwort = await request(app)
+      .get(`/api/sync/changes?since=${cursor}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(200);
+
+    const aenderung = antwort.body.changes.find(
+      (c: { entity: string; entityId: string }) =>
+        c.entity === 'bereich' && c.entityId === neueBereichId,
+    );
+
+    expect(aenderung).toBeDefined();
+    expect(aenderung.operation).toBe('delete');
+  });
+
+  it('paginiert Änderungen über limit und hasMore', async () => {
+    const antwort = await request(app)
+      .get('/api/sync/changes?since=0&limit=1')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body.changes).toHaveLength(1);
+    expect(antwort.body.hasMore).toBe(true);
+    expect(antwort.body.nextCursor).toBe(antwort.body.changes[0].seq);
+  });
 });
 
 describe('Anlagenpläne', () => {
