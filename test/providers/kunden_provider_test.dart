@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -64,6 +65,18 @@ class _FehlschlagenderSnapshotApiClient extends FakeApiClient {
       throw const ApiException(500, 'Serverfehler');
     }
     return super.snapshot();
+  }
+}
+
+class _VerzoegerterFotoApiClient extends FakeApiClient {
+  _VerzoegerterFotoApiClient(this.fertig, {super.snapshot});
+
+  final Completer<void> fertig;
+
+  @override
+  Future<Uint8List> getBytes(String pfad) async {
+    await fertig.future;
+    return super.getBytes(pfad);
   }
 }
 
@@ -564,6 +577,10 @@ void main() {
       FakeApiClient(snapshot: snapshotMitServerFoto()),
     );
 
+    final notifierEigen = eigener.read(kundenProvider.notifier);
+    await eigener.read(kundenProvider.future);
+    await notifierEigen.fotoSync;
+
     final komponente = anlageMitId(
       await eigener.read(kundenProvider.future),
       'anlage-1',
@@ -576,6 +593,27 @@ void main() {
     expect(komponente.fotos.single.id, isNotNull);
   });
 
+  test('zeigt den Baum sofort, bevor die Fotos geladen sind', () async {
+    final fertig = Completer<void>();
+    final eigener = containerMit(
+      _VerzoegerterFotoApiClient(fertig, snapshot: snapshotMitServerFoto()),
+    );
+    final notifierEigen = eigener.read(kundenProvider.notifier);
+
+    // Der Baum ist da, obwohl der Foto-Download noch hängt.
+    final sofort = await eigener.read(kundenProvider.future);
+    expect(anlageMitId(sofort, 'anlage-1').komponenten.single.fotos, isEmpty);
+
+    fertig.complete();
+    await notifierEigen.fotoSync;
+
+    final nachher = await eigener.read(kundenProvider.future);
+    expect(
+      anlageMitId(nachher, 'anlage-1').komponenten.single.fotos,
+      hasLength(1),
+    );
+  });
+
   test(
     'legt dasselbe Server-Foto beim Aktualisieren nicht doppelt an',
     () async {
@@ -585,6 +623,7 @@ void main() {
       final notifierEigen = eigener.read(kundenProvider.notifier);
 
       await eigener.read(kundenProvider.future);
+      await notifierEigen.fotoSync;
       await notifierEigen.aktualisieren();
 
       final komponente = anlageMitId(
@@ -608,6 +647,9 @@ void main() {
       ),
     );
 
+    await kunden();
+    await notifier().fotoSync;
+
     final komponente = anlageMitId(
       await kunden(),
       'anlage-1',
@@ -623,6 +665,9 @@ void main() {
         FakeApiClient(snapshot: snapshotMitServerFoto()),
       );
       final notifierEigen = eigener.read(kundenProvider.notifier);
+
+      await eigener.read(kundenProvider.future);
+      await notifierEigen.fotoSync;
 
       var komponente = anlageMitId(
         await eigener.read(kundenProvider.future),

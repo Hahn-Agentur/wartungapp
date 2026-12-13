@@ -5,7 +5,6 @@ import '../core/status_farben.dart';
 import '../models/komponenten_status.dart';
 import '../models/statistik.dart';
 import '../models/wartung.dart';
-import '../providers/kunden_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/statistik_provider.dart';
 import '../providers/wartungen_provider.dart';
@@ -23,12 +22,12 @@ class DashboardScreen extends ConsumerWidget {
       }
     });
 
-    final kundenAsync = ref.watch(kundenProvider);
     final wartungenAsync = ref.watch(wartungenProvider);
     final statistikAsync = ref.watch(statistikProvider);
     final scheme = Theme.of(context).colorScheme;
 
-    final kundenAnzahl = kundenAsync.value?.length;
+    // Aus der Statistik (schneller COUNT), nicht aus dem schweren Stammdatenbaum.
+    final kundenAnzahl = statistikAsync.value?.kundenGesamt;
     final geplanteWartungen = wartungenAsync.value
         ?.where((wartung) => wartung.status == WartungStatus.geplant)
         .length;

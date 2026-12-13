@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,6 +50,12 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
 
   List<Kunde> get _kunden => state.value ?? const [];
 
+  /// Läuft gerade ein Foto-Sync im Hintergrund?
+  Future<void>? _fotoSync;
+
+  /// Laufender Foto-Sync (für Tests, um darauf zu warten).
+  Future<void>? get fotoSync => _fotoSync;
+
   @override
   Future<List<Kunde>> build() async {
     final benutzer = ref.watch(aktuellerBenutzerProvider);
@@ -70,25 +77,68 @@ class KundenNotifier extends AsyncNotifier<List<Kunde>> {
     final outbox = await _db.outboxLaden();
     final mitLokal = _wendeOutboxAn(snapshot, outbox);
     final kunden = kundenAusSnapshot(mitLokal);
-    final fotoPfade = await _fotoService.ladePfade();
-    final anlagenFotoPfade = await _synchronisiereAnlagenFotos(
+
+    // Sofort mit den lokal vorhandenen Daten anzeigen (kein Netz-Foto-Sync).
+    final schnell = _haengeFotosAn(
       kunden,
-      fotoPfade,
+      await _fotoService.ladePfade(),
+      await _db.komponentenFotosLaden(),
     );
 
-    final bekannteKomponentenIds = <String>{
-      for (final kunde in kunden)
-        for (final bereich in kunde.bereiche)
-          for (final anlage in bereich.anlagen)
-            for (final komponente in anlage.komponenten)
-              if (komponente.id != null) komponente.id!,
-    };
+    // Fehlende Fotos im Hintergrund nachladen und danach neu aufbauen.
+    _starteFotoSync(mitLokal);
 
-    final komponentenFotos = await _synchronisiereFotos(
-      mitLokal['fotos'],
-      bekannteKomponentenIds,
-    );
+    return schnell;
+  }
 
+  /// Reicht die Foto-Syncs nach (Anlagen- und Komponentenfotos) und baut den
+  /// aktuellen Baum mit den ergänzten Fotos neu auf.
+  void _starteFotoSync(Map<String, dynamic> mitLokal) {
+    if (_fotoSync != null) return;
+
+    final future = _fotosNachreichen(mitLokal);
+    _fotoSync = future;
+    unawaited(future.whenComplete(() => _fotoSync = null));
+  }
+
+  Future<void> _fotosNachreichen(Map<String, dynamic> mitLokal) async {
+    try {
+      final kunden = kundenAusSnapshot(mitLokal);
+      final fotoPfade = await _fotoService.ladePfade();
+      final anlagenFotoPfade = await _synchronisiereAnlagenFotos(
+        kunden,
+        fotoPfade,
+      );
+
+      final bekannteKomponentenIds = <String>{
+        for (final kunde in kunden)
+          for (final bereich in kunde.bereiche)
+            for (final anlage in bereich.anlagen)
+              for (final komponente in anlage.komponenten)
+                if (komponente.id != null) komponente.id!,
+      };
+
+      final komponentenFotos = await _synchronisiereFotos(
+        mitLokal['fotos'],
+        bekannteKomponentenIds,
+      );
+
+      if (!ref.mounted) return;
+
+      state = AsyncData(
+        _haengeFotosAn(_kunden, anlagenFotoPfade, komponentenFotos),
+      );
+    } catch (_) {
+      // Foto-Sync ist best-effort; Fehler dürfen die Anzeige nicht stören.
+    }
+  }
+
+  /// Hängt die angegebenen Fotos an den Baum (bzw. ersetzt sie).
+  List<Kunde> _haengeFotosAn(
+    List<Kunde> kunden,
+    Map<String, String> anlagenFotoPfade,
+    List<KomponentenFotoZeile> komponentenFotos,
+  ) {
     final fotosProKomponente = <String, List<KomponentenFoto>>{};
 
     for (final zeile in komponentenFotos) {
