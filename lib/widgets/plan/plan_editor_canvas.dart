@@ -253,7 +253,7 @@ class PlanGuidesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final farbe = const Color(0xFF2563EB).withValues(alpha: 0.45);
+    final farbe = const Color(0xFF3B82F6).withValues(alpha: 0.45);
     final strich = Paint()
       ..color = farbe
       ..strokeWidth = 1.0;

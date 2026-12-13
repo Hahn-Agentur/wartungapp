@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 /// Kräftiges Blau als Akzent, neutrale Oberflächen, flache Karten mit feinem
 /// Rahmen, weiche Radien (16 für Karten, 12 für Buttons/Inputs).
 abstract final class AppTheme {
-  static const seed = Color(0xFF2563EB);
+  static const seed = Color(0xFF3B82F6);
 
   static const _lightScaffold = Color(0xFFF8FAFC);
   static const _lightSurface = Color(0xFFFFFFFF);
