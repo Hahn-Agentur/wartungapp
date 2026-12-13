@@ -126,7 +126,7 @@ Alle Routen außer Login/Refresh/Health erwarten
 | Benutzer (Admin) | `GET/POST /api/benutzer`, `PATCH /api/benutzer/:id` |
 | Stammdaten | `GET/POST /api/kunden`, `/api/bereiche`, `/api/anlagen`, `/api/komponenten`, `/api/plan-elemente`, `/api/plan-symbole`; jeweils `GET/PATCH/DELETE /:id` |
 | Wartung | `POST /api/komponenten/:id/status`, `GET /api/wartungshistorie` |
-| Berichte | `GET /api/berichte`, `POST /api/berichte`, `DELETE /api/berichte/:id` |
+| Berichte | `GET /api/berichte?kundeId=&von=&bis=` (Liste, nur Metadaten), `GET /api/berichte/:id` (vollständig), `POST /api/berichte`, `DELETE /api/berichte/:id` |
 | Fotos | `POST /api/fotos` (multipart, Feld `foto`), `GET /api/fotos`, `GET /api/fotos/:id/datei` |
 | Sync | `GET /api/sync/snapshot`, `GET /api/sync/changes?since=`, `POST /api/sync/push` |
 
