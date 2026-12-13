@@ -30,13 +30,16 @@ Im Android-Emulator zeigt die Standard-URL `http://10.0.2.2:3000` auf den
 Host-Rechner; dann genügt `flutter run`.
 
 Anmeldung mit den Demozugängen (siehe `backend/`). Die App lädt Kunden,
-Bereiche, Anlagen und Komponenten aus der API. Admins können Stammdaten
-anlegen und löschen; Techniker sehen die Daten nur lesend.
+Bereiche, Anlagen und Komponenten aus der API. Admins verwalten Stammdaten,
+Pläne und Benutzer; Techniker dürfen Komponenten anlegen/bearbeiten, den
+Status ändern, Bemerkungen und Fotos hinzufügen sowie eigene Komponenten
+löschen.
 
 Klartext-HTTP ist ausschließlich im Debug-Build erlaubt. Für Release-Builds
 muss die API über HTTPS erreichbar sein.
 
-Nur Android ist ein unterstütztes Ziel (Tablet, Querformat).
+Nur Android ist ein unterstütztes Ziel (Tablet). Standard ist freie Drehung;
+nur der Anlagenplan-Editor erzwingt Querformat.
 
 ### Login bleibt hängen / kein Request im Backend
 
@@ -102,7 +105,8 @@ docker compose up --build
 ```
 
 API: `http://localhost:3000`, PostgreSQL: `localhost:5432`
-(Benutzer/Passwort/DB: `wartung`). Fotos liegen im Volume `uploads`.
+(Benutzer/Passwort/DB: `wartung`). Fotos werden in Supabase Storage abgelegt
+(lokaler Fallback: Volume `uploads`).
 Migrationen und Demodaten einmalig vom Host aus anwenden:
 
 ```bash
@@ -132,6 +136,24 @@ Alle Routen außer Login/Refresh/Health erwarten
   und dem aktuellen Serverstand.
 - Sync-Push ist über `clientOpId` idempotent.
 - Tabellen liegen im Schema `app`, nicht in `public`.
+
+## Offline & Synchronisierung
+
+- Stammdaten werden als Snapshot (`GET /api/sync/snapshot`) geladen und lokal
+  gecacht; bei Netzfehlern greift der Cache.
+- Schreibzugriffe laufen online über `POST /api/sync/push`. Schlägt der Aufruf
+  mangels Verbindung fehl, merkt die App die Operation in einer lokalen Outbox
+  und reicht sie später nach (optimistische Anzeige im UI).
+- Die Kopfzeile zeigt Offline-Zustand, Anzahl ausstehender Änderungen und
+  Sync-Konflikte. Konflikte (z. B. `baseRevision`-Abweichung) lassen sich im
+  Dialog „Server übernehmen / Lokal behalten“ auflösen.
+- Offline aufgenommene Fotos werden lokal gespeichert und automatisch
+  hochgeladen, sobald die Verbindung wieder steht.
+- Beim Aktualisieren lädt die App nur die Änderungen seit dem letzten Cursor
+  (`GET /api/sync/changes?since=`) und pflegt den lokalen Snapshot inkrementell.
+  Enthält ein Delta eine Löschung, wird der vollständige Snapshot neu geladen.
+- Der Snapshot-Cursor wird serverseitig **vor** den Datenabfragen gelesen, damit
+  zwischen Datenstand und Cursor keine Änderung verloren geht.
 
 ### Supabase / gehostetes PostgreSQL
 
