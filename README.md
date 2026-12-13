@@ -126,6 +126,7 @@ Alle Routen außer Login/Refresh/Health erwarten
 | Benutzer (Admin) | `GET/POST /api/benutzer`, `PATCH /api/benutzer/:id` |
 | Stammdaten | `GET/POST /api/kunden`, `/api/bereiche`, `/api/anlagen`, `/api/komponenten`, `/api/plan-elemente`, `/api/plan-symbole`; jeweils `GET/PATCH/DELETE /:id` |
 | Wartung | `POST /api/komponenten/:id/status`, `GET /api/wartungshistorie` |
+| Berichte | `GET /api/berichte`, `POST /api/berichte`, `DELETE /api/berichte/:id` |
 | Fotos | `POST /api/fotos` (multipart, Feld `foto`), `GET /api/fotos`, `GET /api/fotos/:id/datei` |
 | Sync | `GET /api/sync/snapshot`, `GET /api/sync/changes?since=`, `POST /api/sync/push` |
 
@@ -154,6 +155,8 @@ Alle Routen außer Login/Refresh/Health erwarten
   Enthält ein Delta eine Löschung, wird der vollständige Snapshot neu geladen.
 - Der Snapshot-Cursor wird serverseitig **vor** den Datenabfragen gelesen, damit
   zwischen Datenstand und Cursor keine Änderung verloren geht.
+- Berichte werden serverseitig gespeichert (`GET/POST/DELETE /api/berichte`) und
+  lokal zwischengespeichert; offline sind sie aus dem Cache lesbar.
 
 ### Supabase / gehostetes PostgreSQL
 
