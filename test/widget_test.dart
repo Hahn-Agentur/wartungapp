@@ -478,7 +478,20 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(MaterialApp(home: BerichtScreen(bericht: bericht)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(FakeApiClient()),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+          komponentenFotoServiceProvider.overrideWithValue(
+            FakeKomponentenFotoService(),
+          ),
+        ],
+        child: MaterialApp(home: BerichtScreen(bericht: bericht)),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Nur die problematische Komponente zeigt die letzte Bemerkung.
@@ -2042,16 +2055,18 @@ void main() {
     var geoeffnet = false;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: BerichtFotoKachel(
-            foto: const BerichtFoto(
-              beschreibung: 'Defekt Antrieb',
-              pfad: '/nicht/vorhanden.png',
-              mimeTyp: 'image/png',
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: BerichtFotoKachel(
+              foto: const BerichtFoto(
+                beschreibung: 'Defekt Antrieb',
+                pfad: '/nicht/vorhanden.png',
+                mimeTyp: 'image/png',
+              ),
+              bild: MemoryImage(bildBytes),
+              onOeffnen: () => geoeffnet = true,
             ),
-            bild: MemoryImage(bildBytes),
-            onOeffnen: () => geoeffnet = true,
           ),
         ),
       ),

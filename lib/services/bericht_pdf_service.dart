@@ -9,7 +9,12 @@ import '../models/bericht.dart';
 import '../models/firmendaten.dart';
 
 class BerichtPdfService {
-  const BerichtPdfService();
+  const BerichtPdfService({this.fotoDatei});
+
+  /// Löst ein Berichtsfoto zu einer lokalen Datei auf (optional). Ohne Angabe
+  /// wird der im Bericht gespeicherte Pfad verwendet.
+  final Future<File?> Function(BerichtFoto foto, String komponenteId)?
+  fotoDatei;
 
   Future<Uint8List> erstelle(Bericht bericht, {Uint8List? planBild}) async {
     final dokument = pw.Document();
@@ -392,8 +397,10 @@ class BerichtPdfService {
           if (ergebnis.containsKey(foto.pfad)) continue;
 
           try {
-            final datei = File(foto.pfad);
-            if (await datei.exists()) {
+            final datei = fotoDatei == null
+                ? File(foto.pfad)
+                : await fotoDatei!(foto, komponente.id);
+            if (datei != null && await datei.exists()) {
               ergebnis[foto.pfad] = await datei.readAsBytes();
             }
           } catch (_) {

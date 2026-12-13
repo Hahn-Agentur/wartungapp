@@ -8,17 +8,28 @@ import '../core/database/database_provider.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/bericht.dart';
 import '../services/api_client.dart';
+import '../services/bericht_foto_resolver.dart';
 import '../services/bericht_mapper.dart';
 import '../services/bericht_service.dart';
 import '../services/historie_mapper.dart';
 import 'anlagenplan_provider.dart';
 import 'auth_provider.dart';
 import 'firmendaten_provider.dart';
+import 'komponenten_foto_provider.dart';
 import 'kunden_provider.dart';
 
 final berichtServiceProvider = Provider<BerichtService>(
   (ref) => const BerichtService(),
 );
+
+/// Löst Berichtsfotos zu lokalen Dateien auf (ggf. mit Server-Nachladen).
+final berichtFotoResolverProvider = Provider<BerichtFotoResolver>((ref) {
+  return BerichtFotoResolver(
+    ref.read(appDatabaseProvider),
+    ref.read(apiClientProvider),
+    ref.read(komponentenFotoServiceProvider),
+  );
+});
 
 /// Filter für die Berichtssuche: Kunde (optional) und Erstellmonat.
 class BerichtFilter {

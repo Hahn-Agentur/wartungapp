@@ -205,12 +205,22 @@ class BerichtFoto {
     required this.beschreibung,
     required this.pfad,
     required this.mimeTyp,
+    this.serverFotoId,
+    this.clientFotoId,
     this.aufgenommenAm,
   });
 
   final String beschreibung;
+
+  /// Lokaler Pfad zum Zeitpunkt der Berichtserstellung (kann veralten).
   final String pfad;
   final String mimeTyp;
+
+  /// Stabile Server-ID des Fotos (für geräteübergreifende Anzeige).
+  final String? serverFotoId;
+
+  /// Stabile Client-ID (idempotenter Upload).
+  final String? clientFotoId;
   final DateTime? aufgenommenAm;
 
   Map<String, dynamic> toJson() {
@@ -218,6 +228,8 @@ class BerichtFoto {
       'beschreibung': beschreibung,
       'pfad': pfad,
       'mimeTyp': mimeTyp,
+      'serverFotoId': serverFotoId,
+      'clientFotoId': clientFotoId,
       'aufgenommenAm': aufgenommenAm?.toIso8601String(),
     };
   }
@@ -227,6 +239,8 @@ class BerichtFoto {
       beschreibung: _text(json['beschreibung']),
       pfad: _text(json['pfad']),
       mimeTyp: _text(json['mimeTyp']),
+      serverFotoId: _textOderNull(json['serverFotoId']),
+      clientFotoId: _textOderNull(json['clientFotoId']),
       aufgenommenAm: _datum(json['aufgenommenAm']),
     );
   }

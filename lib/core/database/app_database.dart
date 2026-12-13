@@ -120,6 +120,24 @@ class AppDatabase extends _$AppDatabase {
     )..orderBy([(t) => OrderingTerm.asc(t.aufgenommenAm)])).get();
   }
 
+  /// Lokale Zeile zu einer stabilen Server-Foto-ID.
+  Future<KomponentenFotoZeile?> komponentenFotoNachServerId(
+    String serverFotoId,
+  ) {
+    return (select(
+      komponentenFotos,
+    )..where((t) => t.serverFotoId.equals(serverFotoId))).getSingleOrNull();
+  }
+
+  /// Lokale Zeile zu einer stabilen Client-Foto-ID.
+  Future<KomponentenFotoZeile?> komponentenFotoNachClientId(
+    String clientFotoId,
+  ) {
+    return (select(
+      komponentenFotos,
+    )..where((t) => t.clientFotoId.equals(clientFotoId))).getSingleOrNull();
+  }
+
   Future<int> komponentenFotoSpeichern(KomponentenFotosCompanion eintrag) {
     return into(komponentenFotos).insert(eintrag);
   }

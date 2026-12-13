@@ -149,6 +149,8 @@ class BerichtService {
                   beschreibung: foto.beschreibung,
                   pfad: foto.pfad,
                   mimeTyp: foto.mimeTyp,
+                  serverFotoId: foto.serverFotoId,
+                  clientFotoId: foto.clientFotoId,
                   aufgenommenAm: foto.aufgenommenAm,
                 ),
             ]

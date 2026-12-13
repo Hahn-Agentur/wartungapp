@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
@@ -12,6 +13,7 @@ import '../core/format.dart';
 import '../models/bericht.dart';
 import '../models/firmendaten.dart';
 import '../models/komponenten_foto.dart';
+import '../providers/bericht_provider.dart';
 import '../services/bericht_pdf_service.dart';
 import '../widgets/bericht_foto_kachel.dart';
 import '../widgets/bericht_plan.dart';
@@ -19,16 +21,16 @@ import '../widgets/foto_vorschau_dialog.dart';
 import '../widgets/status_anzeige.dart';
 import '../widgets/status_zaehler.dart';
 
-class BerichtScreen extends StatefulWidget {
+class BerichtScreen extends ConsumerStatefulWidget {
   const BerichtScreen({super.key, required this.bericht});
 
   final Bericht bericht;
 
   @override
-  State<BerichtScreen> createState() => _BerichtScreenState();
+  ConsumerState<BerichtScreen> createState() => _BerichtScreenState();
 }
 
-class _BerichtScreenState extends State<BerichtScreen> {
+class _BerichtScreenState extends ConsumerState<BerichtScreen> {
   final _planKey = GlobalKey();
   bool _arbeitet = false;
 
@@ -60,8 +62,12 @@ class _BerichtScreenState extends State<BerichtScreen> {
 
   Future<Uint8List> _pdfBytes() async {
     final planBild = await _planBild();
+    final resolver = ref.read(berichtFotoResolverProvider);
 
-    return const BerichtPdfService().erstelle(bericht, planBild: planBild);
+    return BerichtPdfService(
+      fotoDatei: (foto, komponenteId) =>
+          resolver.loese(foto, komponenteId: komponenteId),
+    ).erstelle(bericht, planBild: planBild);
   }
 
   void _fehlerZeigen(Object fehler) {
@@ -316,13 +322,13 @@ class _AnlageDetails extends StatelessWidget {
   }
 }
 
-class _KomponenteZeile extends StatelessWidget {
+class _KomponenteZeile extends ConsumerWidget {
   const _KomponenteZeile({required this.komponente});
 
   final BerichtKomponente komponente;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -373,7 +379,9 @@ class _KomponenteZeile extends StatelessWidget {
                   for (final foto in komponente.fotos)
                     BerichtFotoKachel(
                       foto: foto,
-                      onOeffnen: () => _zeigeFoto(context, foto),
+                      komponenteId: komponente.id,
+                      onOeffnen: () =>
+                          _zeigeFoto(context, ref, foto, komponente.id),
                     ),
                 ],
               ),
@@ -384,13 +392,24 @@ class _KomponenteZeile extends StatelessWidget {
   }
 }
 
-Future<void> _zeigeFoto(BuildContext context, BerichtFoto foto) async {
+Future<void> _zeigeFoto(
+  BuildContext context,
+  WidgetRef ref,
+  BerichtFoto foto,
+  String komponenteId,
+) async {
+  final datei = await ref
+      .read(berichtFotoResolverProvider)
+      .loese(foto, komponenteId: komponenteId);
+
+  if (!context.mounted) return;
+
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => FotoVorschauDialog(
       foto: KomponentenFoto(
-        komponenteId: '',
-        pfad: foto.pfad,
+        komponenteId: komponenteId,
+        pfad: datei?.path ?? '',
         beschreibung: foto.beschreibung,
         mimeTyp: foto.mimeTyp,
         aufgenommenAm: foto.aufgenommenAm,
