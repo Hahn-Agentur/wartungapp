@@ -159,15 +159,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       letterSpacing: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Anlagen, Komponenten und Wartungshistorie '
-                    'zentral auf dem Tablet.',
-                    style: TextStyle(
-                      color: scheme.onPrimary.withValues(alpha: 0.85),
-                      fontSize: 18,
-                    ),
-                  ),
+
                   const SizedBox(height: 28),
                   const _MerkmalSlider(),
                 ],
