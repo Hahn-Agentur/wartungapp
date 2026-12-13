@@ -43,6 +43,9 @@ class SyncConflicts extends Table {
 @DataClassName('BerichtZeile')
 class Berichte extends Table {
   IntColumn get id => integer().autoIncrement()();
+
+  /// Server-UUID des Berichts (Cache-Schlüssel beim Synchronisieren).
+  TextColumn get serverId => text().nullable()();
   TextColumn get kundeName => text()();
   TextColumn get bereichName => text()();
   DateTimeColumn get zeitraumVon => dateTime().nullable()();
@@ -78,7 +81,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -98,6 +101,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 5) {
         await migrator.addColumn(komponentenFotos, komponentenFotos.geloescht);
+      }
+      if (from < 6) {
+        await migrator.addColumn(berichte, berichte.serverId);
       }
     },
   );
@@ -165,6 +171,17 @@ class AppDatabase extends _$AppDatabase {
 
   Future<int> berichtSpeichern(BerichteCompanion eintrag) {
     return into(berichte).insert(eintrag);
+  }
+
+  /// Ersetzt den lokalen Bericht-Cache vollständig durch den Server-Stand.
+  Future<void> berichteCacheErsetzen(List<BerichteCompanion> eintraege) {
+    return transaction(() async {
+      await delete(berichte).go();
+
+      for (final eintrag in eintraege) {
+        await into(berichte).insert(eintrag);
+      }
+    });
   }
 
   Future<void> berichtLoeschen(int id) {

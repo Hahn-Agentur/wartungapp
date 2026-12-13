@@ -137,6 +137,7 @@ class FakeApiClient extends ApiClient {
     },
   ];
   final List<Map<String, dynamic>> _historie = [];
+  final List<Map<String, dynamic>> _berichte = [];
   final List<Map<String, dynamic>> _anlagentypen = [
     {
       'id': 'anlagentyp-1',
@@ -201,6 +202,9 @@ class FakeApiClient extends ApiClient {
     },
   ];
   int _zaehler = 0;
+
+  /// Legt einen Bericht direkt im Fake an (Vorbelegung für Tests).
+  void seedBericht(Map<String, dynamic> bericht) => _berichte.add(bericht);
 
   /// Antwort für den nächsten Delta-Sync (durch Tests steuerbar).
   List<Map<String, dynamic>> syncChangesAntwort = const [];
@@ -281,6 +285,19 @@ class FakeApiClient extends ApiClient {
         for (final eintrag in _komponentenvorlagen)
           Map<String, dynamic>.of(eintrag),
       ];
+    }
+
+    if (uri.path == '/api/berichte') {
+      final liste = [
+        for (final eintrag in _berichte) Map<String, dynamic>.of(eintrag),
+      ];
+      // Wie der Server: neueste zuerst.
+      liste.sort((a, b) {
+        final aZeit = DateTime.tryParse('${a['erstelltAm']}') ?? DateTime(2000);
+        final bZeit = DateTime.tryParse('${b['erstelltAm']}') ?? DateTime(2000);
+        return bZeit.compareTo(aZeit);
+      });
+      return liste;
     }
 
     if (uri.path == '/api/wartungshistorie') {
@@ -440,6 +457,18 @@ class FakeApiClient extends ApiClient {
     String pfad,
     Map<String, dynamic> koerper,
   ) async {
+    if (pfad == '/api/berichte') {
+      _zaehler++;
+      final eintrag = <String, dynamic>{
+        'revision': 1,
+        'erstelltVon': testBenutzer.id,
+        ...koerper,
+        'id': 'bericht-$_zaehler',
+      };
+      _berichte.add(eintrag);
+      return eintrag;
+    }
+
     if (pfad == '/api/anlagentypen') {
       _zaehler++;
       final eintrag = {
@@ -706,6 +735,11 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<void> delete(String pfad, {Map<String, dynamic>? koerper}) async {
+    if (pfad.startsWith('/api/berichte/')) {
+      final id = pfad.split('/').last;
+      _berichte.removeWhere((eintrag) => eintrag['id'] == id);
+    }
+
     if (pfad.startsWith('/api/anlagentypen/')) {
       final id = pfad.split('/').last;
       _anlagentypen.removeWhere((eintrag) => eintrag['id'] == id);

@@ -8,6 +8,7 @@ import '../core/database/database_provider.dart';
 import '../core/stammdaten_lookup.dart';
 import '../models/bericht.dart';
 import '../services/api_client.dart';
+import '../services/bericht_mapper.dart';
 import '../services/bericht_service.dart';
 import '../services/historie_mapper.dart';
 import 'anlagenplan_provider.dart';
@@ -23,6 +24,10 @@ final berichteProvider = AsyncNotifierProvider<BerichteNotifier, List<Bericht>>(
   BerichteNotifier.new,
 );
 
+/// Berichte werden serverseitig gespeichert und lokal zwischengespeichert.
+///
+/// Geladen wird die Liste vom Server (`GET /api/berichte`); bei Netzfehlern
+/// greift der lokale Cache. Anlegen und Löschen laufen online über die API.
 class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
   AppDatabase get _db => ref.read(appDatabaseProvider);
 
@@ -34,8 +39,42 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
 
     if (benutzer == null) return const [];
 
-    final zeilen = await _db.berichteLaden();
+    return _laden();
+  }
 
+  /// Lädt die Berichte vom Server und aktualisiert den lokalen Cache.
+  Future<List<Bericht>> _laden() async {
+    try {
+      final json = await _api.getJsonListe('/api/berichte');
+      final berichte = json.map(berichtAusApi).toList();
+      await _cacheSchreiben(berichte);
+      return berichte;
+    } on ApiException catch (fehler) {
+      // Nur echte Offline-/Netzfehler (Status 0) fallen auf den Cache zurück.
+      if (fehler.statusCode != 0) rethrow;
+      return _cacheLesen();
+    }
+  }
+
+  Future<void> _cacheSchreiben(List<Bericht> berichte) {
+    final eintraege = [
+      for (final bericht in berichte)
+        BerichteCompanion.insert(
+          serverId: Value(bericht.id),
+          kundeName: bericht.kundeName,
+          bereichName: bericht.bereichName,
+          zeitraumVon: Value(bericht.zeitraumVon),
+          zeitraumBis: Value(bericht.zeitraumBis),
+          erstelltAm: bericht.erstelltAm,
+          daten: jsonEncode(bericht.toJson()),
+        ),
+    ];
+
+    return _db.berichteCacheErsetzen(eintraege);
+  }
+
+  Future<List<Bericht>> _cacheLesen() async {
+    final zeilen = await _db.berichteLaden();
     return [for (final zeile in zeilen) _ausZeile(zeile)];
   }
 
@@ -43,7 +82,7 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     final daten = jsonDecode(zeile.daten);
 
     return Bericht.ausJson(
-      id: zeile.id,
+      id: zeile.serverId,
       kundeName: zeile.kundeName,
       bereichName: zeile.bereichName,
       zeitraumVon: zeile.zeitraumVon,
@@ -117,18 +156,9 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
             firma: ref.read(firmendatenProvider).value,
           );
 
-      await _db.berichtSpeichern(
-        BerichteCompanion.insert(
-          kundeName: bericht.kundeName,
-          bereichName: bericht.bereichName,
-          zeitraumVon: Value(vonNormalisiert),
-          zeitraumBis: Value(bisNormalisiert),
-          erstelltAm: bericht.erstelltAm,
-          daten: jsonEncode(bericht.toJson()),
-        ),
-      );
+      await _api.postJson('/api/berichte', berichtZuApi(bericht));
 
-      state = AsyncData(await build());
+      state = AsyncData(await _laden());
       return null;
     } catch (fehler) {
       state = vorher;
@@ -136,12 +166,12 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     }
   }
 
-  Future<Object?> loeschen(int id) async {
+  Future<Object?> loeschen(String id) async {
     final vorher = state;
 
     try {
-      await _db.berichtLoeschen(id);
-      state = AsyncData(await build());
+      await _api.delete('/api/berichte/$id');
+      state = AsyncData(await _laden());
       return null;
     } catch (fehler) {
       state = vorher;

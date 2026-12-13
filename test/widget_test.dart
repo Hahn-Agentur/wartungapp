@@ -1828,29 +1828,30 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final datenbank = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(datenbank.close);
+    final api = FakeApiClient();
 
     for (var i = 1; i <= 11; i++) {
-      await datenbank.berichtSpeichern(
-        BerichteCompanion.insert(
-          kundeName: 'Kunde ${i.toString().padLeft(2, '0')}',
-          bereichName: 'Bereich',
-          erstelltAm: DateTime(2026, 1, i),
-          daten: '{}',
-        ),
-      );
+      api.seedBericht({
+        'id': 'bericht-$i',
+        'kundeName': 'Kunde ${i.toString().padLeft(2, '0')}',
+        'bereichName': 'Bereich',
+        'kundeNummer': '',
+        'erstelltAm': DateTime(2026, 1, i).toIso8601String(),
+        'daten': const <String, dynamic>{},
+      });
     }
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          apiClientProvider.overrideWithValue(FakeApiClient()),
+          apiClientProvider.overrideWithValue(api),
           authProvider.overrideWith(_FakeAuthNotifier.new),
           anlagenFotoServiceProvider.overrideWithValue(
             FakeAnlagenFotoService(),
           ),
-          appDatabaseProvider.overrideWithValue(datenbank),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: BerichteScreen())),
       ),

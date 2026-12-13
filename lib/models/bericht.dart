@@ -16,7 +16,8 @@ class Bericht {
     this.anlagen = const [],
   });
 
-  final int? id;
+  /// Server-UUID des Berichts (sobald gespeichert).
+  final String? id;
   final String kundeName;
   final String bereichName;
   final String kundeNummer;
@@ -43,7 +44,7 @@ class Bericht {
   }
 
   factory Bericht.ausJson({
-    int? id,
+    String? id,
     required String kundeName,
     required String bereichName,
     DateTime? zeitraumVon,
