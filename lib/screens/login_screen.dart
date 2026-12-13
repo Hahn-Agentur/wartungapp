@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -148,12 +150,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.precision_manufacturing,
-                    size: 72,
-                    color: scheme.onPrimary,
-                  ),
-                  const SizedBox(height: 28),
                   Text(
                     'WARTUNGSMANAGEMENT',
                     style: TextStyle(
@@ -172,22 +168,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       fontSize: 18,
                     ),
                   ),
-                  const SizedBox(height: 36),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.offline_bolt,
-                        color: scheme.onPrimary.withValues(alpha: 0.85),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Offline-fähig geplant',
-                        style: TextStyle(
-                          color: scheme.onPrimary.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: 28),
+                  const _MerkmalSlider(),
                 ],
               ),
             ),
@@ -332,6 +314,89 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Kleiner, automatisch wechselnder Textslider mit Punkte-Indikator.
+class _MerkmalSlider extends StatefulWidget {
+  const _MerkmalSlider();
+
+  @override
+  State<_MerkmalSlider> createState() => _MerkmalSliderState();
+}
+
+class _MerkmalSliderState extends State<_MerkmalSlider> {
+  static const _merkmale = [
+    'Alle Anlagen auf einen Blick',
+    'Komponenten verwalten, wie sie möchten',
+    'Anlagenpläne selbst erstellen und organisieren',
+    'Wartungshistorie immer abrufbar',
+    'Wartungsberichte und Wartungsplaner',
+  ];
+
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _merkmale.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final farbe = Theme.of(context).colorScheme.onPrimary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 64,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            child: Align(
+              key: ValueKey(_index),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _merkmale[_index],
+                maxLines: 2,
+                style: TextStyle(
+                  color: farbe,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 0; i < _merkmale.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                margin: const EdgeInsets.only(right: 6),
+                width: i == _index ? 22 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: farbe.withValues(alpha: i == _index ? 0.95 : 0.4),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
