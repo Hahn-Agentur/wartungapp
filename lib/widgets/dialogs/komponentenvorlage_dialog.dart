@@ -226,6 +226,7 @@ class _KomponentenvorlageDialogState extends State<KomponentenvorlageDialog> {
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<KomponentenFeldTyp>(
                         value: feld.typ,
+                        isDense: true,
                         isExpanded: true,
                         items: [
                           for (final typ in KomponentenFeldTyp.values)
@@ -258,7 +259,8 @@ class _KomponentenvorlageDialogState extends State<KomponentenvorlageDialog> {
                   child: TextField(
                     controller: feld.musterController,
                     decoration: const InputDecoration(
-                      labelText: 'Musterwert (Vorbelegung)',
+                      labelText: 'Musterwert',
+                      hintText: 'Wert eingeben',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
