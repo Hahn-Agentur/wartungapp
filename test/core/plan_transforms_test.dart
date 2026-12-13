@@ -194,4 +194,65 @@ void main() {
       expect(kopie.bezeichnung, 'Produktionslaufrichtung');
     },
   );
+
+  test('rotierteGroesse vertauscht Breite und Höhe bei 90°', () {
+    final element = _element(
+      lokalId: 'a',
+      breite: 120,
+      hoehe: 30,
+      rotation: 90,
+    );
+
+    final box = rotierteGroesse(element);
+
+    expect(box.breite, closeTo(30, 0.001));
+    expect(box.hoehe, closeTo(120, 0.001));
+  });
+
+  test('verschiebt ein 90° gedrehtes Element bis zum Rand', () {
+    final element = _element(
+      lokalId: 'a',
+      x: 100,
+      y: 100,
+      breite: 120,
+      hoehe: 30,
+      rotation: 90,
+    );
+
+    final box = rotierteGroesse(element);
+    final linksVersatz = element.breite / 2 - box.breite / 2;
+    final rechtsVersatz = element.breite / 2 + box.breite / 2;
+
+    // Nach links schieben → sichtbare linke Kante = 0.
+    final links = begrenzeAufPlan(element, -500, 100, _plan);
+    expect(links.x + linksVersatz, closeTo(0, 0.001));
+
+    // Nach rechts schieben → sichtbare rechte Kante = Planbreite.
+    final rechts = begrenzeAufPlan(element, 5000, 100, _plan);
+    expect(rechts.x + rechtsVersatz, closeTo(_plan.breite, 0.001));
+  });
+
+  test('mit Ausrichtung bleibt ein 90°-Element am linken Rand', () {
+    final element = _element(
+      lokalId: 'a',
+      x: 100,
+      y: 100,
+      breite: 120,
+      hoehe: 30,
+      rotation: 90,
+    );
+
+    final ergebnis = mitAusrichtung(
+      element: element,
+      neuesX: -500,
+      neuesY: 100,
+      andere: [element],
+      plan: _plan,
+    );
+
+    final box = rotierteGroesse(element);
+    final sichtbareLinks = ergebnis.x + element.breite / 2 - box.breite / 2;
+
+    expect(sichtbareLinks, closeTo(0, 0.001));
+  });
 }

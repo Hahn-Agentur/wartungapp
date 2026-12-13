@@ -94,17 +94,12 @@ class _PlanEditorCanvasState extends State<PlanEditorCanvas> {
     _rohX = rohX;
     _rohY = rohY;
 
-    final maxX = (widget.plan.breite - element.breite)
-        .clamp(0.0, widget.plan.breite)
-        .toDouble();
-    final maxY = (widget.plan.hoehe - element.hoehe)
-        .clamp(0.0, widget.plan.hoehe)
-        .toDouble();
-
     if (!widget.ausrichten || referenzen == null) {
+      final begrenzt = begrenzeAufPlan(element, rohX, rohY, widget.plan);
+
       setState(() {
-        _dragX = rohX.clamp(0.0, maxX).toDouble();
-        _dragY = rohY.clamp(0.0, maxY).toDouble();
+        _dragX = begrenzt.x;
+        _dragY = begrenzt.y;
         _hilfslinienX = const [];
         _hilfslinienY = const [];
       });
