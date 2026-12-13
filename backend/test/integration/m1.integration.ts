@@ -1139,3 +1139,83 @@ describe('Komponentenvorlagen', () => {
     });
   });
 });
+
+describe('Berichte', () => {
+  let adminBerichtId: string;
+  let technikerBerichtId: string;
+
+  it('legt Berichte durch Admin und Techniker an', async () => {
+    const adminBericht = await request(app)
+      .post('/api/berichte')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        kundeName: 'Integration GmbH',
+        bereichName: 'Halle',
+        kundeNummer: 'IT-1',
+        daten: { kundeNummer: 'IT-1', anlagen: [] },
+      });
+
+    expect(adminBericht.status).toBe(201);
+    expect(adminBericht.body.id).toBeDefined();
+    expect(adminBericht.body.kundeName).toBe('Integration GmbH');
+    expect(adminBericht.body.daten).toEqual({
+      kundeNummer: 'IT-1',
+      anlagen: [],
+    });
+    adminBerichtId = adminBericht.body.id;
+
+    const technikerBericht = await request(app)
+      .post('/api/berichte')
+      .set('authorization', `Bearer ${technikerToken}`)
+      .send({ kundeName: 'Techniker GmbH', bereichName: 'Halle 2', daten: {} });
+
+    expect(technikerBericht.status).toBe(201);
+    technikerBerichtId = technikerBericht.body.id;
+  });
+
+  it('listet für Admin alle, für Techniker nur eigene Berichte', async () => {
+    const admin = await request(app)
+      .get('/api/berichte')
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(admin.status).toBe(200);
+    const adminIds = admin.body.map((eintrag: { id: string }) => eintrag.id);
+    expect(adminIds).toContain(adminBerichtId);
+    expect(adminIds).toContain(technikerBerichtId);
+
+    const techniker = await request(app)
+      .get('/api/berichte')
+      .set('authorization', `Bearer ${technikerToken}`);
+
+    expect(techniker.status).toBe(200);
+    const technikerIds = techniker.body.map(
+      (eintrag: { id: string }) => eintrag.id,
+    );
+    expect(technikerIds).toContain(technikerBerichtId);
+    expect(technikerIds).not.toContain(adminBerichtId);
+  });
+
+  it('erlaubt Löschen nur durch Ersteller oder Admin', async () => {
+    const fremd = await request(app)
+      .delete(`/api/berichte/${adminBerichtId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+    expect(fremd.status).toBe(403);
+
+    const eigen = await request(app)
+      .delete(`/api/berichte/${technikerBerichtId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+    expect(eigen.status).toBe(204);
+
+    const alsAdmin = await request(app)
+      .delete(`/api/berichte/${adminBerichtId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+    expect(alsAdmin.status).toBe(204);
+
+    const danach = await request(app)
+      .get('/api/berichte')
+      .set('authorization', `Bearer ${adminToken}`);
+    const ids = danach.body.map((eintrag: { id: string }) => eintrag.id);
+    expect(ids).not.toContain(adminBerichtId);
+    expect(ids).not.toContain(technikerBerichtId);
+  });
+});

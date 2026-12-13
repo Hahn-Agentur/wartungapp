@@ -7,6 +7,7 @@ import type { Database } from '../db/pool.js';
 import { errorHandler, notFound } from './middleware.js';
 import { erzeugeAnlagentypenRouter } from '../modules/anlagentypen.js';
 import { erzeugeAuthRouter } from '../modules/auth.js';
+import { erzeugeBerichteRouter } from '../modules/berichte.js';
 import { erzeugeKomponentenvorlagenRouter } from '../modules/komponentenvorlagen.js';
 import { erzeugeMaintenanceRouter } from '../modules/maintenance.js';
 import { erzeugeMasterDataRouter } from '../modules/master-data.js';
@@ -37,6 +38,7 @@ export function createApp({ db }: AppOptions): express.Express {
 
   const auth = erzeugeAuthMiddleware(db);
   app.use(erzeugeAuthRouter(db, auth));
+  app.use(erzeugeBerichteRouter(db, auth));
   app.use(erzeugeMasterDataRouter(db, auth));
   app.use(erzeugeAnlagentypenRouter(db, auth));
   app.use(erzeugeKomponentenvorlagenRouter(db, auth));
