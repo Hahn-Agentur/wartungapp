@@ -659,10 +659,11 @@ class _Inhalt extends StatelessWidget {
                 ),
               )
             else
-              ListView.builder(
+              ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: anlage.komponenten.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final komponente = anlage.komponenten[index];
 
