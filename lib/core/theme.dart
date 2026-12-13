@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 /// Kräftiges Blau als Akzent, neutrale Oberflächen, flache Karten mit feinem
 /// Rahmen, weiche Radien (16 für Karten, 12 für Buttons/Inputs).
 abstract final class AppTheme {
-  static const seed = Color(0xFF3B82F6);
+  static const seed = Color(0xFF305CDE);
 
   static const _lightScaffold = Color(0xFFF8FAFC);
   static const _lightSurface = Color(0xFFFFFFFF);
@@ -20,9 +20,22 @@ abstract final class AppTheme {
 
   static ThemeData _erzeuge(Brightness helligkeit) {
     final istDunkel = helligkeit == Brightness.dark;
-    final colorScheme = ColorScheme.fromSeed(
+    final seedScheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: helligkeit,
+    );
+
+    // Primärton exakt setzen (fromSeed leitet ihn sonst nur aus dem Farbton ab
+    // und trifft die Markenfarbe nicht genau).
+    final colorScheme = seedScheme.copyWith(
+      primary: istDunkel ? const Color(0xFF8FA8F5) : const Color(0xFF305CDE),
+      onPrimary: istDunkel ? const Color(0xFF0B1B4D) : Colors.white,
+      primaryContainer: istDunkel
+          ? const Color(0xFF25409E)
+          : const Color(0xFFDDE2FB),
+      onPrimaryContainer: istDunkel
+          ? const Color(0xFFDDE2FB)
+          : const Color(0xFF1A2C7A),
     );
 
     final scaffold = istDunkel ? _darkScaffold : _lightScaffold;
