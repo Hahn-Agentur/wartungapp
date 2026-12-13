@@ -208,6 +208,9 @@ class FakeApiClient extends ApiClient {
 
   /// Antwort für den nächsten Delta-Sync (durch Tests steuerbar).
   List<Map<String, dynamic>> syncChangesAntwort = const [];
+
+  /// Antwort für `/api/plan-symbole` (durch Tests steuerbar).
+  List<Map<String, dynamic>> planSymboleAntwort = const [];
   int? letzterChangesCursor;
   int snapshotAufrufe = 0;
 
@@ -437,6 +440,13 @@ class FakeApiClient extends ApiClient {
     }
 
     if (uri.path == '/api/plan-symbole') {
+      if (planSymboleAntwort.isNotEmpty) {
+        return [
+          for (final eintrag in planSymboleAntwort)
+            Map<String, dynamic>.of(eintrag),
+        ];
+      }
+
       return [
         {
           'id': 'symbol-1',

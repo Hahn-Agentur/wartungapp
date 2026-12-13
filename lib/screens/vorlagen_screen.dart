@@ -8,8 +8,18 @@ import '../services/api_client.dart';
 import '../widgets/dialogs/vorlage_dialog.dart';
 import '../widgets/plan/plan_symbol_painter.dart';
 
-class VorlagenScreen extends ConsumerWidget {
+/// Sentinel für „Alle Kategorien" im Filter.
+const _alleKategorien = '__alle__';
+
+class VorlagenScreen extends ConsumerStatefulWidget {
   const VorlagenScreen({super.key});
+
+  @override
+  ConsumerState<VorlagenScreen> createState() => _VorlagenScreenState();
+}
+
+class _VorlagenScreenState extends ConsumerState<VorlagenScreen> {
+  String _kategorie = _alleKategorien;
 
   void _fehlerZeigen(BuildContext context, Object fehler) {
     final nachricht = fehler is ApiException
@@ -21,9 +31,12 @@ class VorlagenScreen extends ConsumerWidget {
     );
   }
 
+  void _zuruecksetzen() {
+    setState(() => _kategorie = _alleKategorien);
+  }
+
   Future<void> _anzeigen(
     BuildContext context,
-    WidgetRef ref,
     PlanSymbol? vorlage, {
     bool kopie = false,
   }) async {
@@ -51,11 +64,7 @@ class VorlagenScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _loeschen(
-    BuildContext context,
-    WidgetRef ref,
-    PlanSymbol vorlage,
-  ) async {
+  Future<void> _loeschen(BuildContext context, PlanSymbol vorlage) async {
     final vorlagenId = vorlage.id;
 
     if (vorlagenId == null) return;
@@ -102,8 +111,61 @@ class VorlagenScreen extends ConsumerWidget {
     );
   }
 
+  List<String> _kategorien(List<PlanSymbol> symbole) {
+    final menge = {for (final vorlage in symbole) vorlage.kategorie};
+    return menge.toList()..sort();
+  }
+
+  List<PlanSymbol> _gefiltert(List<PlanSymbol> symbole) {
+    if (_kategorie == _alleKategorien) return symbole;
+
+    return [
+      for (final vorlage in symbole)
+        if (vorlage.kategorie == _kategorie) vorlage,
+    ];
+  }
+
+  Widget _filterzeile(List<PlanSymbol> symbole) {
+    return Wrap(
+      spacing: 16,
+      runSpacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 300,
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('kategorie-$_kategorie'),
+            initialValue: _kategorie,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Kategorie',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              const DropdownMenuItem(
+                value: _alleKategorien,
+                child: Text('Alle Kategorien'),
+              ),
+              for (final kategorie in _kategorien(symbole))
+                DropdownMenuItem(value: kategorie, child: Text(kategorie)),
+            ],
+            onChanged: (wert) {
+              if (wert == null) return;
+              setState(() => _kategorie = wert);
+            },
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: _kategorie == _alleKategorien ? null : _zuruecksetzen,
+          icon: const Icon(Icons.filter_alt_off_outlined),
+          label: const Text('Zurücksetzen'),
+        ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final symboleAsync = ref.watch(planSymboleProvider);
 
     return Padding(
@@ -132,7 +194,7 @@ class VorlagenScreen extends ConsumerWidget {
                 ),
               ),
               FilledButton.icon(
-                onPressed: () => _anzeigen(context, ref, null),
+                onPressed: () => _anzeigen(context, null),
                 icon: const Icon(Icons.add),
                 label: const Text('Vorlage hinzufügen'),
               ),
@@ -170,100 +232,120 @@ class VorlagenScreen extends ConsumerWidget {
                   );
                 }
 
-                return ListView.separated(
-                  itemCount: symbole.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final vorlage = symbole[index];
+                final gefiltert = _gefiltert(symbole);
 
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(14),
-                        leading: SizedBox(
-                          width: 76,
-                          height: 50,
-                          child: CustomPaint(
-                            painter: PlanSymbolPainter(
-                              geometrie: vorlage.geometrie,
-                              farbe: Colors.blueGrey,
-                            ),
-                          ),
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _filterzeile(symbole),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: gefiltert.isEmpty
+                          ? const Center(
                               child: Text(
-                                vorlage.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                ),
+                                'Keine Vorlagen in dieser Kategorie.',
+                                style: TextStyle(fontSize: 18),
                               ),
-                            ),
-                            if (vorlage.schluessel == null) ...[
-                              const SizedBox(width: 8),
-                              const Tooltip(
-                                message:
-                                    'Ohne technischen Schlüssel – erscheint '
-                                    'nicht im Plan-Editor.',
-                                child: Icon(
-                                  Icons.warning_amber_rounded,
-                                  size: 18,
-                                  color: farbeWarnung,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          '${vorlage.kategorie} • '
-                          '${vorlage.empfohlenerAnlagentyp ?? 'kein Anlagentyp'} • '
-                          '${vorlage.standardBreite.toStringAsFixed(0)} × '
-                          '${vorlage.standardHoehe.toStringAsFixed(0)}',
-                        ),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (aktion) {
-                            switch (aktion) {
-                              case 'bearbeiten':
-                                _anzeigen(context, ref, vorlage);
-                              case 'duplizieren':
-                                _anzeigen(
-                                  context,
-                                  ref,
-                                  PlanSymbol(
-                                    name: '${vorlage.name} (Kopie)',
-                                    kategorie: vorlage.kategorie,
-                                    geometrie: vorlage.geometrie,
-                                    standardBreite: vorlage.standardBreite,
-                                    standardHoehe: vorlage.standardHoehe,
-                                    empfohlenerAnlagentyp:
-                                        vorlage.empfohlenerAnlagentyp,
-                                    version: vorlage.version,
+                            )
+                          : ListView.separated(
+                              itemCount: gefiltert.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final vorlage = gefiltert[index];
+
+                                return Card(
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.all(14),
+                                    leading: SizedBox(
+                                      width: 76,
+                                      height: 50,
+                                      child: CustomPaint(
+                                        painter: PlanSymbolPainter(
+                                          geometrie: vorlage.geometrie,
+                                          farbe: Colors.blueGrey,
+                                        ),
+                                      ),
+                                    ),
+                                    title: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            vorlage.name,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 18,
+                                            ),
+                                          ),
+                                        ),
+                                        if (vorlage.schluessel == null) ...[
+                                          const SizedBox(width: 8),
+                                          const Tooltip(
+                                            message:
+                                                'Ohne technischen Schlüssel – '
+                                                'erscheint nicht im Plan-Editor.',
+                                            child: Icon(
+                                              Icons.warning_amber_rounded,
+                                              size: 18,
+                                              color: farbeWarnung,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    subtitle: Text(
+                                      '${vorlage.kategorie} • '
+                                      '${vorlage.empfohlenerAnlagentyp ?? 'kein Anlagentyp'} • '
+                                      '${vorlage.standardBreite.toStringAsFixed(0)} × '
+                                      '${vorlage.standardHoehe.toStringAsFixed(0)}',
+                                    ),
+                                    trailing: PopupMenuButton<String>(
+                                      onSelected: (aktion) {
+                                        switch (aktion) {
+                                          case 'bearbeiten':
+                                            _anzeigen(context, vorlage);
+                                          case 'duplizieren':
+                                            _anzeigen(
+                                              context,
+                                              PlanSymbol(
+                                                name: '${vorlage.name} (Kopie)',
+                                                kategorie: vorlage.kategorie,
+                                                geometrie: vorlage.geometrie,
+                                                standardBreite:
+                                                    vorlage.standardBreite,
+                                                standardHoehe:
+                                                    vorlage.standardHoehe,
+                                                empfohlenerAnlagentyp: vorlage
+                                                    .empfohlenerAnlagentyp,
+                                                version: vorlage.version,
+                                              ),
+                                              kopie: true,
+                                            );
+                                          case 'loeschen':
+                                            _loeschen(context, vorlage);
+                                        }
+                                      },
+                                      itemBuilder: (context) => const [
+                                        PopupMenuItem(
+                                          value: 'bearbeiten',
+                                          child: Text('Bearbeiten'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'duplizieren',
+                                          child: Text('Duplizieren'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'loeschen',
+                                          child: Text('Löschen'),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  kopie: true,
                                 );
-                              case 'loeschen':
-                                _loeschen(context, ref, vorlage);
-                            }
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'bearbeiten',
-                              child: Text('Bearbeiten'),
+                              },
                             ),
-                            PopupMenuItem(
-                              value: 'duplizieren',
-                              child: Text('Duplizieren'),
-                            ),
-                            PopupMenuItem(
-                              value: 'loeschen',
-                              child: Text('Löschen'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ],
                 );
               },
             ),

@@ -308,10 +308,10 @@ class _VorlageDialogState extends State<VorlageDialog> {
       text: vorlage?.empfohlenerAnlagentyp ?? '',
     );
     _breiteController = TextEditingController(
-      text: (vorlage?.standardBreite ?? 100).toStringAsFixed(0),
+      text: (vorlage?.standardBreite ?? 50).toStringAsFixed(0),
     );
     _hoeheController = TextEditingController(
-      text: (vorlage?.standardHoehe ?? 100).toStringAsFixed(0),
+      text: (vorlage?.standardHoehe ?? 30).toStringAsFixed(0),
     );
     _basis = vorlage == null ? 'rechteck' : 'bestehend';
   }

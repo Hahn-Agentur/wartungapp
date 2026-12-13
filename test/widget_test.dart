@@ -25,6 +25,7 @@ import 'package:wartungs_app/screens/berichte_screen.dart';
 import 'package:wartungs_app/screens/bericht_screen.dart';
 import 'package:wartungs_app/screens/dashboard_screen.dart';
 import 'package:wartungs_app/screens/einstellungen_screen.dart';
+import 'package:wartungs_app/screens/vorlagen_screen.dart';
 import 'package:wartungs_app/services/api_client.dart';
 import 'package:wartungs_app/widgets/bericht_foto_kachel.dart';
 import 'package:wartungs_app/widgets/dialogs/qr_anzeige_dialog.dart';
@@ -1138,6 +1139,65 @@ void main() {
 
     expect(find.text('Anlagentyp hinzufügen'), findsOneWidget);
     expect(find.text('Rollenbahn'), findsOneWidget);
+  });
+
+  testWidgets('Anlagenvorlagen lassen sich nach Kategorie filtern', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final api = FakeApiClient();
+    api.planSymboleAntwort = [
+      {
+        'id': 'symbol-1',
+        'schluessel': 'rollenbahn',
+        'name': 'Rollenbahn',
+        'kategorie': 'Fördertechnik',
+        'geometrie': const {'primitive': <Object>[]},
+        'standardBreite': 50,
+        'standardHoehe': 30,
+        'empfohlenerAnlagentyp': 'Rollenbahn',
+        'revision': 1,
+      },
+      {
+        'id': 'symbol-2',
+        'schluessel': 'drehtisch',
+        'name': 'Drehtisch',
+        'kategorie': 'Antrieb',
+        'geometrie': const {'primitive': <Object>[]},
+        'standardBreite': 50,
+        'standardHoehe': 30,
+        'revision': 1,
+      },
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: VorlagenScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rollenbahn'), findsOneWidget);
+    expect(find.text('Drehtisch'), findsOneWidget);
+
+    // Nach Kategorie „Antrieb" filtern.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Antrieb').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rollenbahn'), findsNothing);
+    expect(find.text('Drehtisch'), findsOneWidget);
   });
 
   testWidgets('Anlage mit Standardkomponenten aus Anlagentyp anlegen', (
