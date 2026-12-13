@@ -5,7 +5,10 @@ import { aktuellerBenutzer } from '../auth/middleware.js';
 import type { Database } from '../db/pool.js';
 import { asyncHandler, HttpError, validiere } from '../lib/http.js';
 
+const kundeIdFeld = z.string().uuid().nullable().optional();
+
 const berichtSchema = z.object({
+  kundeId: kundeIdFeld,
   kundeName: z.string().trim().min(1),
   bereichName: z.string().trim().min(1),
   kundeNummer: z.string().default(''),
@@ -15,27 +18,42 @@ const berichtSchema = z.object({
   daten: z.record(z.string(), z.unknown()).default({}),
 });
 
-function berichtZuApi(zeile: Record<string, unknown>): Record<string, unknown> {
+const listenSchema = z.object({
+  kundeId: kundeIdFeld,
+  von: z.coerce.date().optional(),
+  bis: z.coerce.date().optional(),
+});
+
+const idSchema = z.string().uuid();
+
+function berichtMetaZuApi(
+  zeile: Record<string, unknown>,
+): Record<string, unknown> {
   return {
     id: zeile.id,
+    kundeId: zeile.kunde_id,
     kundeName: zeile.kunde_name,
     bereichName: zeile.bereich_name,
     kundeNummer: zeile.kunde_nummer,
     zeitraumVon: zeile.zeitraum_von,
     zeitraumBis: zeile.zeitraum_bis,
     erstelltAm: zeile.erstellt_am,
-    daten: zeile.daten,
     erstelltVon: zeile.erstellt_von,
     revision: zeile.revision,
   };
+}
+
+function berichtZuApi(zeile: Record<string, unknown>): Record<string, unknown> {
+  return { ...berichtMetaZuApi(zeile), daten: zeile.daten };
 }
 
 /**
  * Wartungsberichte.
  *
  * Berichte werden vollständig auf dem Client erzeugt und als Snapshot
- * (`daten`) abgelegt. Admin sieht/löscht alle Berichte; Techniker nur die von
- * ihm erstellten.
+ * (`daten`) abgelegt. Die Liste liefert nur Metadaten (ohne `daten`) und lässt
+ * sich nach Kunde und Erstellzeitraum filtern; den vollen Bericht liefert
+ * `GET /api/berichte/:id`. Admin sieht/löscht alle, Techniker nur eigene.
  */
 export function erzeugeBerichteRouter(
   db: Database,
@@ -46,24 +64,69 @@ export function erzeugeBerichteRouter(
 
   router.get(
     '/api/berichte',
-    asyncHandler(async (_req, res) => {
+    asyncHandler(async (req, res) => {
       const benutzer = aktuellerBenutzer(res);
+      const filter = validiere(listenSchema, req.query);
+
       const bedingungen = ['geloescht_am IS NULL'];
       const werte: unknown[] = [];
 
       if (benutzer.rolle !== 'admin') {
-        bedingungen.push('erstellt_von = $1');
         werte.push(benutzer.id);
+        bedingungen.push(`erstellt_von = $${werte.length}`);
+      }
+
+      if (filter.kundeId) {
+        werte.push(filter.kundeId);
+        bedingungen.push(`kunde_id = $${werte.length}`);
+      }
+
+      if (filter.von) {
+        werte.push(filter.von);
+        bedingungen.push(`erstellt_am >= $${werte.length}`);
+      }
+
+      if (filter.bis) {
+        werte.push(filter.bis);
+        bedingungen.push(`erstellt_am < $${werte.length}`);
       }
 
       const { rows } = await db.query<Record<string, unknown>>(
-        `SELECT * FROM app.berichte
+        `SELECT id, kunde_id, kunde_name, bereich_name, kunde_nummer,
+                zeitraum_von, zeitraum_bis, erstellt_am, erstellt_von, revision
+           FROM app.berichte
           WHERE ${bedingungen.join(' AND ')}
           ORDER BY erstellt_am DESC`,
         werte,
       );
 
-      res.json(rows.map(berichtZuApi));
+      res.json(rows.map(berichtMetaZuApi));
+    }),
+  );
+
+  router.get(
+    '/api/berichte/:id',
+    asyncHandler(async (req, res) => {
+      const benutzer = aktuellerBenutzer(res);
+      const id = validiere(idSchema, req.params.id);
+
+      const { rows } = await db.query<Record<string, unknown>>(
+        `SELECT * FROM app.berichte
+          WHERE id = $1 AND geloescht_am IS NULL`,
+        [id],
+      );
+
+      const zeile = rows[0];
+
+      if (!zeile) {
+        throw new HttpError(404, 'Bericht nicht gefunden');
+      }
+
+      if (benutzer.rolle !== 'admin' && zeile.erstellt_von !== benutzer.id) {
+        throw new HttpError(403, 'Kein Zugriff auf diesen Bericht');
+      }
+
+      res.json(berichtZuApi(zeile));
     }),
   );
 
@@ -75,11 +138,12 @@ export function erzeugeBerichteRouter(
 
       const { rows } = await db.query<Record<string, unknown>>(
         `INSERT INTO app.berichte
-           (kunde_name, bereich_name, kunde_nummer, zeitraum_von, zeitraum_bis,
-            erstellt_am, daten, erstellt_von)
-         VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8)
+           (kunde_id, kunde_name, bereich_name, kunde_nummer, zeitraum_von,
+            zeitraum_bis, erstellt_am, daten, erstellt_von)
+         VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)
          RETURNING *`,
         [
+          eingabe.kundeId ?? null,
           eingabe.kundeName,
           eingabe.bereichName,
           eingabe.kundeNummer,
@@ -99,7 +163,7 @@ export function erzeugeBerichteRouter(
     '/api/berichte/:id',
     asyncHandler(async (req, res) => {
       const benutzer = aktuellerBenutzer(res);
-      const id = validiere(z.string().uuid(), req.params.id);
+      const id = validiere(idSchema, req.params.id);
 
       const { rows } = await db.query<{ erstellt_von: string | null }>(
         `SELECT erstellt_von FROM app.berichte

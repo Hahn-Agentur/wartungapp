@@ -1149,6 +1149,7 @@ describe('Berichte', () => {
       .post('/api/berichte')
       .set('authorization', `Bearer ${adminToken}`)
       .send({
+        kundeId: kundenId,
         kundeName: 'Integration GmbH',
         bereichName: 'Halle',
         kundeNummer: 'IT-1',
@@ -1158,6 +1159,7 @@ describe('Berichte', () => {
     expect(adminBericht.status).toBe(201);
     expect(adminBericht.body.id).toBeDefined();
     expect(adminBericht.body.kundeName).toBe('Integration GmbH');
+    expect(adminBericht.body.kundeId).toBe(kundenId);
     expect(adminBericht.body.daten).toEqual({
       kundeNummer: 'IT-1',
       anlagen: [],
@@ -1173,7 +1175,7 @@ describe('Berichte', () => {
     technikerBerichtId = technikerBericht.body.id;
   });
 
-  it('listet für Admin alle, für Techniker nur eigene Berichte', async () => {
+  it('liefert in der Liste nur Metadaten und filtert nach Kunde', async () => {
     const admin = await request(app)
       .get('/api/berichte')
       .set('authorization', `Bearer ${adminToken}`);
@@ -1183,6 +1185,37 @@ describe('Berichte', () => {
     expect(adminIds).toContain(adminBerichtId);
     expect(adminIds).toContain(technikerBerichtId);
 
+    // Die Liste enthält den großen `daten`-Block nicht.
+    const eintrag = admin.body.find(
+      (eintrag: { id: string }) => eintrag.id === adminBerichtId,
+    );
+    expect(eintrag.daten).toBeUndefined();
+
+    const gefiltert = await request(app)
+      .get(`/api/berichte?kundeId=${kundenId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+    const gefiltertIds = gefiltert.body.map(
+      (eintrag: { id: string }) => eintrag.id,
+    );
+    expect(gefiltertIds).toContain(adminBerichtId);
+    expect(gefiltertIds).not.toContain(technikerBerichtId);
+  });
+
+  it('liefert den vollständigen Bericht über die Detailroute', async () => {
+    const detail = await request(app)
+      .get(`/api/berichte/${adminBerichtId}`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(detail.status).toBe(200);
+    expect(detail.body.daten).toEqual({ kundeNummer: 'IT-1', anlagen: [] });
+
+    const fremd = await request(app)
+      .get(`/api/berichte/${adminBerichtId}`)
+      .set('authorization', `Bearer ${technikerToken}`);
+    expect(fremd.status).toBe(403);
+  });
+
+  it('listet für Techniker nur eigene Berichte', async () => {
     const techniker = await request(app)
       .get('/api/berichte')
       .set('authorization', `Bearer ${technikerToken}`);
