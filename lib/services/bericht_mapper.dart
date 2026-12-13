@@ -3,6 +3,7 @@ import '../models/bericht.dart';
 /// Wandelt einen Bericht in die Nutzlast für `POST /api/berichte`.
 Map<String, dynamic> berichtZuApi(Bericht bericht) {
   return {
+    'kundeId': bericht.kundeId,
     'kundeName': bericht.kundeName,
     'bereichName': bericht.bereichName,
     'kundeNummer': bericht.kundeNummer,
@@ -19,12 +20,18 @@ Bericht berichtAusApi(Map<String, dynamic> json) {
 
   return Bericht.ausJson(
     id: _text(json['id']),
+    kundeId: _text(json['kundeId']),
     kundeName: _textOder(json['kundeName'], ''),
     bereichName: _textOder(json['bereichName'], ''),
     zeitraumVon: _datum(json['zeitraumVon']),
     zeitraumBis: _datum(json['zeitraumBis']),
     erstelltAm: _datum(json['erstelltAm']) ?? DateTime.now(),
-    daten: daten is Map<String, dynamic> ? daten : const {},
+    daten: {
+      // In der Liste (Metadaten) fehlt `daten`; die Kundennummer kommt dann
+      // aus dem Top-Level-Feld.
+      'kundeNummer': _textOder(json['kundeNummer'], ''),
+      if (daten is Map<String, dynamic>) ...daten,
+    },
   );
 }
 

@@ -3,6 +3,7 @@ import 'firmendaten.dart';
 class Bericht {
   const Bericht({
     this.id,
+    this.kundeId,
     required this.kundeName,
     required this.bereichName,
     this.kundeNummer = '',
@@ -18,6 +19,9 @@ class Bericht {
 
   /// Server-UUID des Berichts (sobald gespeichert).
   final String? id;
+
+  /// Server-ID des Kunden (für Suche/Filter).
+  final String? kundeId;
   final String kundeName;
   final String bereichName;
   final String kundeNummer;
@@ -45,6 +49,7 @@ class Bericht {
 
   factory Bericht.ausJson({
     String? id,
+    String? kundeId,
     required String kundeName,
     required String bereichName,
     DateTime? zeitraumVon,
@@ -55,6 +60,7 @@ class Bericht {
     final firmaDaten = daten['firma'];
     return Bericht(
       id: id,
+      kundeId: kundeId,
       kundeName: kundeName,
       bereichName: bereichName,
       kundeNummer: _text(daten['kundeNummer']),

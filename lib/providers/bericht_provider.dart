@@ -20,15 +20,63 @@ final berichtServiceProvider = Provider<BerichtService>(
   (ref) => const BerichtService(),
 );
 
-final berichteProvider = AsyncNotifierProvider<BerichteNotifier, List<Bericht>>(
-  BerichteNotifier.new,
-);
+/// Filter für die Berichtssuche: Kunde (optional) und Erstellmonat.
+class BerichtFilter {
+  const BerichtFilter({this.kundeId, this.monat});
 
-/// Berichte werden serverseitig gespeichert und lokal zwischengespeichert.
-///
-/// Geladen wird die Liste vom Server (`GET /api/berichte`); bei Netzfehlern
-/// greift der lokale Cache. Anlegen und Löschen laufen online über die API.
+  final String? kundeId;
+
+  /// Jahr und Monat des Erstellungsdatums (Tag wird ignoriert).
+  final DateTime? monat;
+
+  bool get istLeer => kundeId == null && monat == null;
+
+  @override
+  bool operator ==(Object other) {
+    return other is BerichtFilter &&
+        other.kundeId == kundeId &&
+        other.monat == monat;
+  }
+
+  @override
+  int get hashCode => Object.hash(kundeId, monat);
+}
+
+/// Berichts-Metadaten, gefiltert nach Kunde und Monat.
+final berichteProvider =
+    AsyncNotifierProvider.family<
+      BerichteNotifier,
+      List<Bericht>,
+      BerichtFilter
+    >(BerichteNotifier.new);
+
+/// Vollständiger Bericht (inkl. `daten`) für eine ID.
+final berichtDetailProvider = FutureProvider.family<Bericht, String>((
+  ref,
+  id,
+) async {
+  final json = await ref.read(apiClientProvider).getJson('/api/berichte/$id');
+  return berichtAusApi(json);
+});
+
+/// Löscht einen Bericht und lädt alle Berichtslisten neu.
+Future<Object?> berichtLoeschen(WidgetRef ref, String id) async {
+  try {
+    await ref.read(apiClientProvider).delete('/api/berichte/$id');
+    ref.invalidate(berichteProvider);
+    return null;
+  } catch (fehler) {
+    return fehler;
+  }
+}
+
+/// Lädt die Berichtsliste vom Server (mit Filter) und cached die ungefilterte
+/// Liste für den Offline-Fall.
 class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
+  BerichteNotifier(this.filter);
+
+  final BerichtFilter filter;
+
   AppDatabase get _db => ref.read(appDatabaseProvider);
 
   ApiClient get _api => ref.read(apiClientProvider);
@@ -42,12 +90,14 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     return _laden();
   }
 
-  /// Lädt die Berichte vom Server und aktualisiert den lokalen Cache.
   Future<List<Bericht>> _laden() async {
     try {
-      final json = await _api.getJsonListe('/api/berichte');
+      final json = await _api.getJsonListe(_pfad());
       final berichte = json.map(berichtAusApi).toList();
-      await _cacheSchreiben(berichte);
+
+      // Nur die ungefilterte Liste dient als Offline-Cache.
+      if (filter.istLeer) await _cacheSchreiben(berichte);
+
       return berichte;
     } on ApiException catch (fehler) {
       // Nur echte Offline-/Netzfehler (Status 0) fallen auf den Cache zurück.
@@ -56,11 +106,31 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     }
   }
 
+  String _pfad() {
+    final monat = filter.monat;
+    final von = monat == null ? null : DateTime(monat.year, monat.month, 1);
+    final bis = monat == null ? null : DateTime(monat.year, monat.month + 1, 1);
+
+    final params = <String>[
+      if (filter.kundeId != null)
+        'kundeId=${Uri.encodeQueryComponent(filter.kundeId!)}',
+      if (von != null)
+        'von=${Uri.encodeQueryComponent(von.toUtc().toIso8601String())}',
+      if (bis != null)
+        'bis=${Uri.encodeQueryComponent(bis.toUtc().toIso8601String())}',
+    ];
+
+    return params.isEmpty
+        ? '/api/berichte'
+        : '/api/berichte?${params.join('&')}';
+  }
+
   Future<void> _cacheSchreiben(List<Bericht> berichte) {
     final eintraege = [
       for (final bericht in berichte)
         BerichteCompanion.insert(
           serverId: Value(bericht.id),
+          kundeId: Value(bericht.kundeId),
           kundeName: bericht.kundeName,
           bereichName: bericht.bereichName,
           zeitraumVon: Value(bericht.zeitraumVon),
@@ -75,7 +145,25 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
 
   Future<List<Bericht>> _cacheLesen() async {
     final zeilen = await _db.berichteLaden();
-    return [for (final zeile in zeilen) _ausZeile(zeile)];
+    final alle = [for (final zeile in zeilen) _ausZeile(zeile)];
+    return [
+      for (final bericht in alle)
+        if (_passt(bericht)) bericht,
+    ];
+  }
+
+  bool _passt(Bericht bericht) {
+    if (filter.kundeId != null && bericht.kundeId != filter.kundeId) {
+      return false;
+    }
+
+    final monat = filter.monat;
+    if (monat != null) {
+      final zeit = bericht.erstelltAm.toLocal();
+      if (zeit.year != monat.year || zeit.month != monat.month) return false;
+    }
+
+    return true;
   }
 
   Bericht _ausZeile(BerichtZeile zeile) {
@@ -83,6 +171,7 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
 
     return Bericht.ausJson(
       id: zeile.serverId,
+      kundeId: zeile.kundeId,
       kundeName: zeile.kundeName,
       bereichName: zeile.bereichName,
       zeitraumVon: zeile.zeitraumVon,
@@ -100,8 +189,6 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
     bool komponentenAnhaenge = true,
     bool komponentenEigenschaften = true,
   }) async {
-    final vorher = state;
-
     try {
       final kunden = ref.read(kundenProvider).value ?? const [];
       final kunde = findeKunde(kunden, kundenId);
@@ -158,23 +245,9 @@ class BerichteNotifier extends AsyncNotifier<List<Bericht>> {
 
       await _api.postJson('/api/berichte', berichtZuApi(bericht));
 
-      state = AsyncData(await _laden());
+      ref.invalidate(berichteProvider);
       return null;
     } catch (fehler) {
-      state = vorher;
-      return fehler;
-    }
-  }
-
-  Future<Object?> loeschen(String id) async {
-    final vorher = state;
-
-    try {
-      await _api.delete('/api/berichte/$id');
-      state = AsyncData(await _laden());
-      return null;
-    } catch (fehler) {
-      state = vorher;
       return fehler;
     }
   }

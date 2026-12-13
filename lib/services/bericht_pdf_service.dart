@@ -426,11 +426,11 @@ class BerichtPdfService {
 
     if (von == null && bis == null) return 'Gesamter Zeitraum';
     if (von != null && bis != null) {
-      return 'von ${formatiereZeitpunkt(von)} bis ${formatiereZeitpunkt(bis)}';
+      return 'von ${formatiereDatum(von)} bis ${formatiereDatum(bis)}';
     }
-    if (von != null) return 'ab ${formatiereZeitpunkt(von)}';
+    if (von != null) return 'ab ${formatiereDatum(von)}';
 
-    return 'bis ${formatiereZeitpunkt(bis)}';
+    return 'bis ${formatiereDatum(bis)}';
   }
 
   PdfColor _statusPdfFarbe(String status) {

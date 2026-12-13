@@ -46,6 +46,9 @@ class Berichte extends Table {
 
   /// Server-UUID des Berichts (Cache-Schlüssel beim Synchronisieren).
   TextColumn get serverId => text().nullable()();
+
+  /// Server-ID des Kunden (für Suche/Filter).
+  TextColumn get kundeId => text().nullable()();
   TextColumn get kundeName => text()();
   TextColumn get bereichName => text()();
   DateTimeColumn get zeitraumVon => dateTime().nullable()();
@@ -81,7 +84,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +107,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await migrator.addColumn(berichte, berichte.serverId);
+      }
+      if (from < 7) {
+        await migrator.addColumn(berichte, berichte.kundeId);
       }
     },
   );

@@ -1,11 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/bericht.dart';
 import '../providers/bericht_provider.dart';
+import '../providers/kunden_provider.dart';
 import '../widgets/bericht_kachel.dart';
 
-/// Vollständige Liste aller erstellten Berichte mit Suchfeld.
+const _monatsnamen = [
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+  'August',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+];
+
+/// Berichtssuche: filtert nach Kunde (optional) und Erstellmonat.
 class AlleBerichteScreen extends ConsumerStatefulWidget {
   const AlleBerichteScreen({super.key});
 
@@ -14,43 +29,128 @@ class AlleBerichteScreen extends ConsumerStatefulWidget {
 }
 
 class _AlleBerichteScreenState extends ConsumerState<AlleBerichteScreen> {
-  final _suche = TextEditingController();
-  String _filter = '';
+  static final _jahrVon = DateTime(2020).year;
+
+  String? _kundeId;
+  late DateTime _monat;
 
   @override
-  void dispose() {
-    _suche.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _monat = _aktuellerMonat();
+  }
+
+  static DateTime _aktuellerMonat() {
+    final jetzt = DateTime.now();
+    return DateTime(jetzt.year, jetzt.month);
+  }
+
+  void _zuruecksetzen() {
+    setState(() {
+      _kundeId = null;
+      _monat = _aktuellerMonat();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final berichteAsync = ref.watch(berichteProvider);
+    final kundenAsync = ref.watch(kundenProvider);
+    final berichteAsync = ref.watch(
+      berichteProvider(BerichtFilter(kundeId: _kundeId, monat: _monat)),
+    );
+    final jahrBis = DateTime.now().year + 1;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Alle Berichte')),
+      appBar: AppBar(title: const Text('Bericht suchen')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: _suche,
-              decoration: InputDecoration(
-                hintText: 'Kunde, Bereich oder Nummer suchen',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                suffixIcon: _filter.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Suche leeren',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _suche.clear();
-                          setState(() => _filter = '');
-                        },
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 300,
+                  child: kundenAsync.when(
+                    data: (kunden) => DropdownButtonFormField<String>(
+                      key: ValueKey('kunde-${_kundeId ?? 'alle'}'),
+                      initialValue: _kundeId,
+                      isExpanded: true,
+                      hint: const Text('Alle Kunden'),
+                      decoration: const InputDecoration(
+                        labelText: 'Kunde',
+                        border: OutlineInputBorder(),
                       ),
-              ),
-              onChanged: (wert) => setState(() => _filter = wert),
+                      items: [
+                        for (final kunde in kunden)
+                          if (kunde.id != null)
+                            DropdownMenuItem(
+                              value: kunde.id!,
+                              child: Text(
+                                '${kunde.name} (${kunde.nummer})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                      ],
+                      onChanged: (wert) => setState(() => _kundeId = wert),
+                    ),
+                    loading: () => const SizedBox(
+                      height: 56,
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                    error: (_, _) => const SizedBox(height: 56),
+                  ),
+                ),
+                SizedBox(
+                  width: 180,
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey('monat-${_monat.month}'),
+                    initialValue: _monat.month,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Monat',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (var m = 1; m <= 12; m++)
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(_monatsnamen[m - 1]),
+                        ),
+                    ],
+                    onChanged: (wert) => setState(() {
+                      if (wert != null) _monat = DateTime(_monat.year, wert);
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: DropdownButtonFormField<int>(
+                    key: ValueKey('jahr-${_monat.year}'),
+                    initialValue: _monat.year,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Jahr',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (var j = _jahrVon; j <= jahrBis; j++)
+                        DropdownMenuItem(value: j, child: Text('$j')),
+                    ],
+                    onChanged: (wert) => setState(() {
+                      if (wert != null) _monat = DateTime(wert, _monat.month);
+                    }),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _zuruecksetzen,
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: const Text('Zurücksetzen'),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -58,19 +158,17 @@ class _AlleBerichteScreenState extends ConsumerState<AlleBerichteScreen> {
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (fehler, _) => Center(child: Text('$fehler')),
                 data: (berichte) {
-                  final gefiltert = filtereBerichte(berichte, _filter);
-
-                  if (gefiltert.isEmpty) {
+                  if (berichte.isEmpty) {
                     return const Center(
                       child: Text('Keine Berichte gefunden.'),
                     );
                   }
 
                   return ListView.separated(
-                    itemCount: gefiltert.length,
+                    itemCount: berichte.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) =>
-                        BerichtKachel(bericht: gefiltert[index]),
+                        BerichtKachel(bericht: berichte[index]),
                   );
                 },
               ),
@@ -80,19 +178,4 @@ class _AlleBerichteScreenState extends ConsumerState<AlleBerichteScreen> {
       ),
     );
   }
-}
-
-/// Filtert Berichte anhand von Kunde, Bereich oder Kundennummer
-/// (Groß-/Kleinschreibung wird ignoriert).
-List<Bericht> filtereBerichte(List<Bericht> berichte, String suche) {
-  final begriff = suche.trim().toLowerCase();
-  if (begriff.isEmpty) return berichte;
-
-  return [
-    for (final bericht in berichte)
-      if (bericht.kundeName.toLowerCase().contains(begriff) ||
-          bericht.bereichName.toLowerCase().contains(begriff) ||
-          bericht.kundeNummer.toLowerCase().contains(begriff))
-        bericht,
-  ];
 }

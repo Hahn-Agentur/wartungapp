@@ -14,9 +14,11 @@ String formatiereZeitpunkt(DateTime? zeitpunkt) {
 String formatiereDatum(DateTime? datum) {
   if (datum == null) return '';
 
+  final lokal = datum.toLocal();
+
   String zwei(int wert) => wert.toString().padLeft(2, '0');
 
-  return '${zwei(datum.day)}.${zwei(datum.month)}.${datum.year}';
+  return '${zwei(lokal.day)}.${zwei(lokal.month)}.${lokal.year}';
 }
 
 String komponentenStatusLabel(String apiWert) {

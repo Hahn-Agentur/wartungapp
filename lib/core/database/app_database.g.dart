@@ -1158,6 +1158,17 @@ class $BerichteTable extends Berichte
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _kundeIdMeta = const VerificationMeta(
+    'kundeId',
+  );
+  @override
+  late final GeneratedColumn<String> kundeId = GeneratedColumn<String>(
+    'kunde_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _kundeNameMeta = const VerificationMeta(
     'kundeName',
   );
@@ -1226,6 +1237,7 @@ class $BerichteTable extends Berichte
   List<GeneratedColumn> get $columns => [
     id,
     serverId,
+    kundeId,
     kundeName,
     bereichName,
     zeitraumVon,
@@ -1252,6 +1264,12 @@ class $BerichteTable extends Berichte
       context.handle(
         _serverIdMeta,
         serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    }
+    if (data.containsKey('kunde_id')) {
+      context.handle(
+        _kundeIdMeta,
+        kundeId.isAcceptableOrUnknown(data['kunde_id']!, _kundeIdMeta),
       );
     }
     if (data.containsKey('kunde_name')) {
@@ -1324,6 +1342,10 @@ class $BerichteTable extends Berichte
         DriftSqlType.string,
         data['${effectivePrefix}server_id'],
       ),
+      kundeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kunde_id'],
+      ),
       kundeName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kunde_name'],
@@ -1362,6 +1384,9 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
 
   /// Server-UUID des Berichts (Cache-Schlüssel beim Synchronisieren).
   final String? serverId;
+
+  /// Server-ID des Kunden (für Suche/Filter).
+  final String? kundeId;
   final String kundeName;
   final String bereichName;
   final DateTime? zeitraumVon;
@@ -1371,6 +1396,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
   const BerichtZeile({
     required this.id,
     this.serverId,
+    this.kundeId,
     required this.kundeName,
     required this.bereichName,
     this.zeitraumVon,
@@ -1384,6 +1410,9 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || serverId != null) {
       map['server_id'] = Variable<String>(serverId);
+    }
+    if (!nullToAbsent || kundeId != null) {
+      map['kunde_id'] = Variable<String>(kundeId);
     }
     map['kunde_name'] = Variable<String>(kundeName);
     map['bereich_name'] = Variable<String>(bereichName);
@@ -1404,6 +1433,9 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
       serverId: serverId == null && nullToAbsent
           ? const Value.absent()
           : Value(serverId),
+      kundeId: kundeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(kundeId),
       kundeName: Value(kundeName),
       bereichName: Value(bereichName),
       zeitraumVon: zeitraumVon == null && nullToAbsent
@@ -1425,6 +1457,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
     return BerichtZeile(
       id: serializer.fromJson<int>(json['id']),
       serverId: serializer.fromJson<String?>(json['serverId']),
+      kundeId: serializer.fromJson<String?>(json['kundeId']),
       kundeName: serializer.fromJson<String>(json['kundeName']),
       bereichName: serializer.fromJson<String>(json['bereichName']),
       zeitraumVon: serializer.fromJson<DateTime?>(json['zeitraumVon']),
@@ -1439,6 +1472,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'serverId': serializer.toJson<String?>(serverId),
+      'kundeId': serializer.toJson<String?>(kundeId),
       'kundeName': serializer.toJson<String>(kundeName),
       'bereichName': serializer.toJson<String>(bereichName),
       'zeitraumVon': serializer.toJson<DateTime?>(zeitraumVon),
@@ -1451,6 +1485,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
   BerichtZeile copyWith({
     int? id,
     Value<String?> serverId = const Value.absent(),
+    Value<String?> kundeId = const Value.absent(),
     String? kundeName,
     String? bereichName,
     Value<DateTime?> zeitraumVon = const Value.absent(),
@@ -1460,6 +1495,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
   }) => BerichtZeile(
     id: id ?? this.id,
     serverId: serverId.present ? serverId.value : this.serverId,
+    kundeId: kundeId.present ? kundeId.value : this.kundeId,
     kundeName: kundeName ?? this.kundeName,
     bereichName: bereichName ?? this.bereichName,
     zeitraumVon: zeitraumVon.present ? zeitraumVon.value : this.zeitraumVon,
@@ -1471,6 +1507,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
     return BerichtZeile(
       id: data.id.present ? data.id.value : this.id,
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      kundeId: data.kundeId.present ? data.kundeId.value : this.kundeId,
       kundeName: data.kundeName.present ? data.kundeName.value : this.kundeName,
       bereichName: data.bereichName.present
           ? data.bereichName.value
@@ -1493,6 +1530,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
     return (StringBuffer('BerichtZeile(')
           ..write('id: $id, ')
           ..write('serverId: $serverId, ')
+          ..write('kundeId: $kundeId, ')
           ..write('kundeName: $kundeName, ')
           ..write('bereichName: $bereichName, ')
           ..write('zeitraumVon: $zeitraumVon, ')
@@ -1507,6 +1545,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
   int get hashCode => Object.hash(
     id,
     serverId,
+    kundeId,
     kundeName,
     bereichName,
     zeitraumVon,
@@ -1520,6 +1559,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
       (other is BerichtZeile &&
           other.id == this.id &&
           other.serverId == this.serverId &&
+          other.kundeId == this.kundeId &&
           other.kundeName == this.kundeName &&
           other.bereichName == this.bereichName &&
           other.zeitraumVon == this.zeitraumVon &&
@@ -1531,6 +1571,7 @@ class BerichtZeile extends DataClass implements Insertable<BerichtZeile> {
 class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
   final Value<int> id;
   final Value<String?> serverId;
+  final Value<String?> kundeId;
   final Value<String> kundeName;
   final Value<String> bereichName;
   final Value<DateTime?> zeitraumVon;
@@ -1540,6 +1581,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
   const BerichteCompanion({
     this.id = const Value.absent(),
     this.serverId = const Value.absent(),
+    this.kundeId = const Value.absent(),
     this.kundeName = const Value.absent(),
     this.bereichName = const Value.absent(),
     this.zeitraumVon = const Value.absent(),
@@ -1550,6 +1592,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
   BerichteCompanion.insert({
     this.id = const Value.absent(),
     this.serverId = const Value.absent(),
+    this.kundeId = const Value.absent(),
     required String kundeName,
     required String bereichName,
     this.zeitraumVon = const Value.absent(),
@@ -1563,6 +1606,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
   static Insertable<BerichtZeile> custom({
     Expression<int>? id,
     Expression<String>? serverId,
+    Expression<String>? kundeId,
     Expression<String>? kundeName,
     Expression<String>? bereichName,
     Expression<DateTime>? zeitraumVon,
@@ -1573,6 +1617,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (serverId != null) 'server_id': serverId,
+      if (kundeId != null) 'kunde_id': kundeId,
       if (kundeName != null) 'kunde_name': kundeName,
       if (bereichName != null) 'bereich_name': bereichName,
       if (zeitraumVon != null) 'zeitraum_von': zeitraumVon,
@@ -1585,6 +1630,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
   BerichteCompanion copyWith({
     Value<int>? id,
     Value<String?>? serverId,
+    Value<String?>? kundeId,
     Value<String>? kundeName,
     Value<String>? bereichName,
     Value<DateTime?>? zeitraumVon,
@@ -1595,6 +1641,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
     return BerichteCompanion(
       id: id ?? this.id,
       serverId: serverId ?? this.serverId,
+      kundeId: kundeId ?? this.kundeId,
       kundeName: kundeName ?? this.kundeName,
       bereichName: bereichName ?? this.bereichName,
       zeitraumVon: zeitraumVon ?? this.zeitraumVon,
@@ -1612,6 +1659,9 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
     }
     if (serverId.present) {
       map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (kundeId.present) {
+      map['kunde_id'] = Variable<String>(kundeId.value);
     }
     if (kundeName.present) {
       map['kunde_name'] = Variable<String>(kundeName.value);
@@ -1639,6 +1689,7 @@ class BerichteCompanion extends UpdateCompanion<BerichtZeile> {
     return (StringBuffer('BerichteCompanion(')
           ..write('id: $id, ')
           ..write('serverId: $serverId, ')
+          ..write('kundeId: $kundeId, ')
           ..write('kundeName: $kundeName, ')
           ..write('bereichName: $bereichName, ')
           ..write('zeitraumVon: $zeitraumVon, ')
@@ -2887,6 +2938,7 @@ typedef $$SyncConflictsTableProcessedTableManager =
 typedef $$BerichteTableCreateCompanionBuilder = BerichteCompanion Function({
   Value<int> id,
   Value<String?> serverId,
+  Value<String?> kundeId,
   required String kundeName,
   required String bereichName,
   Value<DateTime?> zeitraumVon,
@@ -2897,6 +2949,7 @@ typedef $$BerichteTableCreateCompanionBuilder = BerichteCompanion Function({
 typedef $$BerichteTableUpdateCompanionBuilder = BerichteCompanion Function({
   Value<int> id,
   Value<String?> serverId,
+  Value<String?> kundeId,
   Value<String> kundeName,
   Value<String> bereichName,
   Value<DateTime?> zeitraumVon,
@@ -2921,6 +2974,11 @@ class $$BerichteTableFilterComposer
 
   ColumnFilters<String> get serverId => $composableBuilder(
     column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kundeId => $composableBuilder(
+    column: $table.kundeId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2974,6 +3032,11 @@ class $$BerichteTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kundeId => $composableBuilder(
+    column: $table.kundeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get kundeName => $composableBuilder(
     column: $table.kundeName,
     builder: (column) => ColumnOrderings(column),
@@ -3019,6 +3082,9 @@ class $$BerichteTableAnnotationComposer
 
   GeneratedColumn<String> get serverId =>
       $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get kundeId =>
+      $composableBuilder(column: $table.kundeId, builder: (column) => column);
 
   GeneratedColumn<String> get kundeName =>
       $composableBuilder(column: $table.kundeName, builder: (column) => column);
@@ -3080,6 +3146,7 @@ class $$BerichteTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String?> serverId = const Value.absent(),
+                Value<String?> kundeId = const Value.absent(),
                 Value<String> kundeName = const Value.absent(),
                 Value<String> bereichName = const Value.absent(),
                 Value<DateTime?> zeitraumVon = const Value.absent(),
@@ -3089,6 +3156,7 @@ class $$BerichteTableTableManager
               }) => BerichteCompanion(
                 id: id,
                 serverId: serverId,
+                kundeId: kundeId,
                 kundeName: kundeName,
                 bereichName: bereichName,
                 zeitraumVon: zeitraumVon,
@@ -3100,6 +3168,7 @@ class $$BerichteTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String?> serverId = const Value.absent(),
+                Value<String?> kundeId = const Value.absent(),
                 required String kundeName,
                 required String bereichName,
                 Value<DateTime?> zeitraumVon = const Value.absent(),
@@ -3109,6 +3178,7 @@ class $$BerichteTableTableManager
               }) => BerichteCompanion.insert(
                 id: id,
                 serverId: serverId,
+                kundeId: kundeId,
                 kundeName: kundeName,
                 bereichName: bereichName,
                 zeitraumVon: zeitraumVon,

@@ -59,6 +59,7 @@ class BerichtService {
     ]..sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
     return Bericht(
+      kundeId: kunde.id,
       kundeName: kunde.name,
       bereichName: bereich.name,
       kundeNummer: kunde.nummer,

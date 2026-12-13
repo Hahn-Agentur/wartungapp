@@ -1745,7 +1745,9 @@ void main() {
     expect(find.text('Noch keine Berichte erstellt.'), findsOneWidget);
   });
 
-  testWidgets('Alle Berichte anzeigen und Suche filtert', (tester) async {
+  testWidgets('Bericht suchen öffnet die Suche mit dem erstellten Bericht', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -1793,9 +1795,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Bericht erstellen'));
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.widgetWithText(OutlinedButton, 'Alle Berichte anzeigen'),
-    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Bericht suchen'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlleBerichteScreen), findsOneWidget);
@@ -1803,22 +1803,56 @@ void main() {
       find.textContaining('Muster Industrie GmbH - Produktion'),
       findsOneWidget,
     );
+  });
 
-    final suchfeld = find.descendant(
-      of: find.byType(AlleBerichteScreen),
-      matching: find.byType(TextField),
+  testWidgets('Bericht suchen filtert nach Erstellmonat', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final api = FakeApiClient();
+    final jetzt = DateTime.now();
+    final vormonat = DateTime(jetzt.year, jetzt.month - 1, 15);
+
+    api.seedBericht({
+      'id': 'bericht-jetzt',
+      'kundeId': 'kunde-1',
+      'kundeName': 'Muster Industrie GmbH',
+      'bereichName': 'Produktion',
+      'kundeNummer': 'K-1001',
+      'erstelltAm': jetzt.toUtc().toIso8601String(),
+      'daten': const <String, dynamic>{},
+    });
+    api.seedBericht({
+      'id': 'bericht-alt',
+      'kundeId': 'kunde-2',
+      'kundeName': 'Technik Beispiel GmbH',
+      'bereichName': 'Lager',
+      'kundeNummer': 'K-1002',
+      'erstelltAm': vormonat.toUtc().toIso8601String(),
+      'daten': const <String, dynamic>{},
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          authProvider.overrideWith(_FakeAuthNotifier.new),
+          anlagenFotoServiceProvider.overrideWithValue(
+            FakeAnlagenFotoService(),
+          ),
+          appDatabaseProvider.overrideWithValue(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ],
+        child: const MaterialApp(home: AlleBerichteScreen()),
+      ),
     );
-
-    await tester.enterText(suchfeld, 'gibtsnicht');
     await tester.pumpAndSettle();
-    expect(find.text('Keine Berichte gefunden.'), findsOneWidget);
 
-    await tester.enterText(suchfeld, 'Produktion');
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Muster Industrie GmbH - Produktion'),
-      findsOneWidget,
-    );
+    // Standard = aktueller Monat: nur der aktuelle Bericht.
+    expect(find.textContaining('Muster Industrie GmbH'), findsOneWidget);
+    expect(find.textContaining('Technik Beispiel GmbH'), findsNothing);
   });
 
   testWidgets('Berichte-Übersicht zeigt nur die letzten 10 Berichte', (

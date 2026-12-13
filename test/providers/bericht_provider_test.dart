@@ -13,7 +13,7 @@ import '../helpers/fake_api_client.dart';
 class _OfflineApiClient extends FakeApiClient {
   @override
   Future<List<Map<String, dynamic>>> getJsonListe(String pfad) async {
-    if (pfad == '/api/berichte') {
+    if (pfad.startsWith('/api/berichte')) {
       throw const ApiException(0, 'offline');
     }
     return super.getJsonListe(pfad);
@@ -41,33 +41,87 @@ void main() {
     );
   }
 
-  test('lädt Berichte vom Server und schreibt den lokalen Cache', () async {
-    final api = FakeApiClient();
+  void seed(
+    FakeApiClient api, {
+    required String id,
+    String kundeId = 'kunde-1',
+    required DateTime erstelltAm,
+  }) {
     api.seedBericht({
-      'id': 'bericht-1',
-      'kundeName': 'Server GmbH',
+      'id': id,
+      'kundeId': kundeId,
+      'kundeName': 'Kunde $kundeId',
       'bereichName': 'Halle',
       'kundeNummer': 'K-1',
-      'erstelltAm': '2026-01-01T00:00:00.000Z',
+      'erstelltAm': erstelltAm.toUtc().toIso8601String(),
       'daten': const {'anlagen': <Object>[]},
     });
+  }
+
+  test('lädt Berichte vom Server und schreibt den lokalen Cache', () async {
+    final api = FakeApiClient();
+    seed(api, id: 'bericht-1', erstelltAm: DateTime(2026, 1, 1));
 
     final container = containerMit(api);
-    final berichte = await container.read(berichteProvider.future);
+    final berichte = await container.read(
+      berichteProvider(const BerichtFilter()).future,
+    );
 
     expect(berichte, hasLength(1));
-    expect(berichte.single.kundeName, 'Server GmbH');
     expect(berichte.single.id, 'bericht-1');
+    expect(berichte.single.kundeId, 'kunde-1');
 
     final zeilen = await datenbank.berichteLaden();
     expect(zeilen, hasLength(1));
     expect(zeilen.single.serverId, 'bericht-1');
   });
 
+  test('filtert nach Kunde und Erstellmonat', () async {
+    final api = FakeApiClient();
+    seed(
+      api,
+      id: 'dezmatch',
+      kundeId: 'kunde-1',
+      erstelltAm: DateTime(2026, 12, 5),
+    );
+    seed(
+      api,
+      id: 'andererKunde',
+      kundeId: 'kunde-2',
+      erstelltAm: DateTime(2026, 12, 6),
+    );
+    seed(
+      api,
+      id: 'andererMonat',
+      kundeId: 'kunde-1',
+      erstelltAm: DateTime(2026, 11, 5),
+    );
+
+    final container = containerMit(api);
+    final berichte = await container.read(
+      berichteProvider(const BerichtFilter(kundeId: 'kunde-1', monat: null))
+          .future,
+    );
+    expect(
+      berichte.map((b) => b.id),
+      containsAll(['dezmatch', 'andererMonat']),
+    );
+    expect(berichte.map((b) => b.id), isNot(contains('andererKunde')));
+
+    final gefiltert = await container.read(
+      berichteProvider(
+        BerichtFilter(kundeId: 'kunde-1', monat: DateTime(2026, 12)),
+      ).future,
+    );
+    expect(gefiltert, hasLength(1));
+    expect(gefiltert.single.id, 'dezmatch');
+  });
+
   test('greift bei Netzfehlern auf den lokalen Cache zurück', () async {
     await datenbank.berichtSpeichern(
       BerichteCompanion.insert(
         serverId: const Value('bericht-1'),
+        kundeId: const Value('kunde-1'),
         kundeName: 'Cache GmbH',
         bereichName: 'Lager',
         erstelltAm: DateTime(2026, 1, 1),
@@ -76,10 +130,33 @@ void main() {
     );
 
     final container = containerMit(_OfflineApiClient());
-    final berichte = await container.read(berichteProvider.future);
+    final berichte = await container.read(
+      berichteProvider(const BerichtFilter()).future,
+    );
 
     expect(berichte, hasLength(1));
     expect(berichte.single.kundeName, 'Cache GmbH');
     expect(berichte.single.id, 'bericht-1');
+  });
+
+  test('lädt den vollständigen Bericht über den Detail-Provider', () async {
+    final api = FakeApiClient();
+    api.seedBericht({
+      'id': 'bericht-1',
+      'kundeId': 'kunde-1',
+      'kundeName': 'Muster GmbH',
+      'bereichName': 'Halle',
+      'kundeNummer': 'K-7',
+      'erstelltAm': DateTime(2026, 1, 1).toUtc().toIso8601String(),
+      'daten': const {'kundeNummer': 'K-7', 'anlagen': <Object>[]},
+    });
+
+    final container = containerMit(api);
+    final bericht = await container.read(
+      berichtDetailProvider('bericht-1').future,
+    );
+
+    expect(bericht.kundeName, 'Muster GmbH');
+    expect(bericht.kundeNummer, 'K-7');
   });
 }

@@ -239,6 +239,16 @@ class FakeApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> getJson(String pfad) async {
+    if (pfad.startsWith('/api/berichte/')) {
+      final id = pfad.split('/').last;
+
+      for (final eintrag in _berichte) {
+        if (eintrag['id'] == id) return Map<String, dynamic>.of(eintrag);
+      }
+
+      throw const ApiException(404, 'Bericht nicht gefunden');
+    }
+
     if (pfad == '/api/statistik') {
       return const {
         'kundenGesamt': 2,
@@ -288,15 +298,34 @@ class FakeApiClient extends ApiClient {
     }
 
     if (uri.path == '/api/berichte') {
-      final liste = [
-        for (final eintrag in _berichte) Map<String, dynamic>.of(eintrag),
-      ];
-      // Wie der Server: neueste zuerst.
+      final kundeId = uri.queryParameters['kundeId'];
+      final von = DateTime.tryParse(uri.queryParameters['von'] ?? '');
+      final bis = DateTime.tryParse(uri.queryParameters['bis'] ?? '');
+
+      final liste = <Map<String, dynamic>>[];
+
+      for (final eintrag in _berichte) {
+        if (kundeId != null && eintrag['kundeId'] != kundeId) continue;
+
+        final erstellt = DateTime.tryParse('${eintrag['erstelltAm']}');
+        if (von != null && (erstellt == null || erstellt.isBefore(von))) {
+          continue;
+        }
+        if (bis != null && (erstellt == null || !erstellt.isBefore(bis))) {
+          continue;
+        }
+
+        // Wie der Server: Liste ohne den großen `daten`-Block.
+        liste.add({...eintrag}..remove('daten'));
+      }
+
+      // Neueste zuerst.
       liste.sort((a, b) {
         final aZeit = DateTime.tryParse('${a['erstelltAm']}') ?? DateTime(2000);
         final bZeit = DateTime.tryParse('${b['erstelltAm']}') ?? DateTime(2000);
         return bZeit.compareTo(aZeit);
       });
+
       return liste;
     }
 

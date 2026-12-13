@@ -40,11 +40,11 @@ class _BerichtScreenState extends State<BerichtScreen> {
 
     if (von == null && bis == null) return 'Gesamter Zeitraum';
     if (von != null && bis != null) {
-      return '${formatiereZeitpunkt(von)} – ${formatiereZeitpunkt(bis)}';
+      return '${formatiereDatum(von)} – ${formatiereDatum(bis)}';
     }
-    if (von != null) return 'ab ${formatiereZeitpunkt(von)}';
+    if (von != null) return 'ab ${formatiereDatum(von)}';
 
-    return 'bis ${formatiereZeitpunkt(bis)}';
+    return 'bis ${formatiereDatum(bis)}';
   }
 
   Future<Uint8List?> _planBild() async {

@@ -61,7 +61,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
     setState(() => _erstellt = true);
 
     final fehler = await ref
-        .read(berichteProvider.notifier)
+        .read(berichteProvider(const BerichtFilter()).notifier)
         .erstellen(
           kundenId: kundenId,
           bereichId: bereichId,
@@ -103,7 +103,7 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
   @override
   Widget build(BuildContext context) {
     final kundenAsync = ref.watch(kundenProvider);
-    final berichteAsync = ref.watch(berichteProvider);
+    final berichteAsync = ref.watch(berichteProvider(const BerichtFilter()));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(8),
@@ -303,8 +303,8 @@ class _BerichteScreenState extends ConsumerState<BerichteScreen> {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: _alleAnzeigen,
-              icon: const Icon(Icons.list_alt),
-              label: const Text('Alle Berichte anzeigen'),
+              icon: const Icon(Icons.search),
+              label: const Text('Bericht suchen'),
             ),
           ),
         ],

@@ -9,17 +9,41 @@ import '../screens/bericht_screen.dart';
 
 /// Kachel für einen erstellten Bericht in Listenansichten.
 ///
-/// Öffnet den Bericht zur Ansicht und erlaubt das Löschen (mit Rückfrage).
+/// Die Liste enthält nur Metadaten; der vollständige Bericht wird erst beim
+/// Öffnen geladen. Löschen erfolgt mit Rückfrage.
 class BerichtKachel extends ConsumerWidget {
   const BerichtKachel({super.key, required this.bericht});
 
   final Bericht bericht;
 
-  void _anschauen(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => BerichtScreen(bericht: bericht)),
+  Future<void> _anschauen(BuildContext context, WidgetRef ref) async {
+    final id = bericht.id;
+    if (id == null) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
+
+    try {
+      final voll = await ref.read(berichtDetailProvider(id).future);
+
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => BerichtScreen(bericht: voll)),
+      );
+    } catch (fehler) {
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$fehler'), backgroundColor: farbeGefahr),
+      );
+    }
   }
 
   Future<void> _loeschen(BuildContext context, WidgetRef ref) async {
@@ -49,7 +73,7 @@ class BerichtKachel extends ConsumerWidget {
 
     if (!context.mounted || bestaetigt != true) return;
 
-    final fehler = await ref.read(berichteProvider.notifier).loeschen(id);
+    final fehler = await berichtLoeschen(ref, id);
 
     if (!context.mounted || fehler == null) return;
 
@@ -79,7 +103,7 @@ class BerichtKachel extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextButton.icon(
-              onPressed: () => _anschauen(context),
+              onPressed: () => _anschauen(context, ref),
               icon: const Icon(Icons.visibility),
               label: const Text('Anschauen'),
             ),
