@@ -297,6 +297,23 @@ psql "$DATABASE_URL_MIGRATE" -f backend/scripts/db-rollen.sql
 - **Alarme:** `backend/scripts/monitoring-alerts.sh` legt (idempotent)
   Cloud-Monitoring-Policies für 5xx-Rate, Latenz und `database: down` an.
 
+### Backup & Wiederherstellung
+
+- **Datenbank (Supabase):** Backups in der Supabase-Konsole unter
+  *Database → Backups* prüfen; für geringen Datenverlust **PITR** (Point-in-Time
+  Recovery, kostenpflichtiges Add-on) aktivieren. Zielwerte festhalten: **RPO**
+  (max. akzeptabler Datenverlust) und **RTO** (max. Ausfallzeit).
+- **Storage-Bucket (`fotos`):** Supabase Storage versioniert nicht automatisch.
+  Ein regelmäßiger Export (über die Storage-API) oder eine Bucket-Replikation
+  sichert die Anlagen-/Komponentenfotos.
+- **Wiederherstellung (einmal als Übung durchführen):**
+  1. In Supabase den Restore auf den gewünschten Zeitpunkt starten.
+  2. Das Secret `supabase-database-url` (bzw. `DATABASE_URL`) auf die
+     wiederhergestellte Instanz zeigen lassen und die API neu ausrollen.
+  3. Prüfen: `GET /health` → `database: up`; Smoke-Test (Login, Stammdaten).
+- **Fehlgeschlagene Migration:** Job-Log prüfen, dann die `down()`-Funktion der
+  Migration oder die vorherige Cloud-Run-Revision ausführen (siehe oben).
+
 ## Qualitätssicherung
 
 ```bash
