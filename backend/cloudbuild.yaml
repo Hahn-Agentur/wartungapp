@@ -18,9 +18,9 @@
 substitutions:
   _REGION: europe-west3
   _SERVICE: wartungs-api
-  # Cloud Build erlaubt in `substitutions:` keine verschachtelten Referenzen auf
-  # andere benutzerdefinierte Substitutions – daher der feste Image-Pfad.
-  _IMAGE: europe-west3-docker.pkg.dev/$PROJECT_ID/wartungs-api/wartungs-api
+  # Fester Projekt-/Image-Pfad: In `substitutions:` werden keine Variablen
+  # (auch nicht Built-ins wie $PROJECT_ID) aufgelöst.
+  _IMAGE: europe-west3-docker.pkg.dev/wartungmanagement/wartungs-api/wartungs-api
   # Nicht-geheime Umgebungsvariablen der API.
   _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true
   # Aus Secret Manager injizierte Variablen (Name=secret:version).

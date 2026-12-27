@@ -193,8 +193,9 @@ Das baut/pusht das Image (Artifact Registry) und deployt den Service
 `wartungs-api` (`--port=8080`, `--allow-unauthenticated`) sowie den Job
 `wartungs-api-migrate`. Region/Service sind über Substitutions (`_REGION`/
 `_SERVICE`) einstellbar; das Image-Target `_IMAGE` ist fest auf
-`europe-west3-docker.pkg.dev/$PROJECT_ID/wartungs-api/wartungs-api` gesetzt
-(verschachtelte Substitutions sind in `substitutions:` nicht erlaubt).
+`europe-west3-docker.pkg.dev/wartungmanagement/wartungs-api/wartungs-api`
+gesetzt (in `substitutions:` werden keine Variablen aufgelöst – auch nicht
+Built-ins wie `$PROJECT_ID`).
 
 Migrationen laufen **nicht** beim Start und werden als separater Job
 ausgeführt:
