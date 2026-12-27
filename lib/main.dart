@@ -12,6 +12,17 @@ import 'screens/login_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Unbehandelte Fehler protokollieren, das Standardverhalten (Red Screen im
+  // Debug, Abbruchmeldung) aber beibehalten.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('Flutter-Fehler: ${details.exception}');
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (fehler, stack) {
+    debugPrint('Nicht abgefangener Fehler: $fehler');
+    return false;
+  };
+
   // App-Standard: freie Drehung. Einzelne Screens erzwingen bei Bedarf
   // Querformat (siehe AppOrientation).
   await AppOrientation.stelleStandardWiederHer();

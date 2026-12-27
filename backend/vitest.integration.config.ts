@@ -10,6 +10,7 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       UPLOAD_DIR: './uploads-test',
+      LOG_LEVEL: 'silent',
     },
   },
 });

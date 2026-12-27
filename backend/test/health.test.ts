@@ -34,6 +34,34 @@ describe('GET /health', () => {
   });
 });
 
+describe('GET /livez', () => {
+  it('meldet ok ohne Datenbankzugriff', async () => {
+    const app = createApp({ db: datenbankMit(false) });
+    const antwort = await request(app).get('/livez');
+
+    expect(antwort.status).toBe(200);
+    expect(antwort.body).toEqual({ status: 'ok' });
+  });
+});
+
+describe('Request-ID', () => {
+  it('setzt einen x-request-id-Header', async () => {
+    const app = createApp({ db: datenbankMit(true) });
+    const antwort = await request(app).get('/livez');
+
+    expect(antwort.headers['x-request-id']).toBeTruthy();
+  });
+
+  it('übernimmt eine vom Client übergebene ID', async () => {
+    const app = createApp({ db: datenbankMit(true) });
+    const antwort = await request(app)
+      .get('/livez')
+      .set('x-request-id', 'test-request-id-123');
+
+    expect(antwort.headers['x-request-id']).toBe('test-request-id-123');
+  });
+});
+
 describe('Fehlerbehandlung', () => {
   it('liefert 404 als JSON für unbekannte Routen', async () => {
     const app = createApp({ db: datenbankMit(true) });

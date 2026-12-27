@@ -3,6 +3,7 @@ import multer from 'multer';
 import { ZodError } from 'zod';
 
 import { HttpError } from '../lib/http.js';
+import { logger } from './logger.js';
 
 export const notFound: RequestHandler = (req, res) => {
   res.status(404).json({ error: 'Not Found', path: req.path });
@@ -10,7 +11,7 @@ export const notFound: RequestHandler = (req, res) => {
 
 export const errorHandler: ErrorRequestHandler = (
   fehler,
-  _req,
+  req,
   res,
   _next,
 ) => {
@@ -36,6 +37,13 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  console.error(fehler);
+  logger.error('Unbehandelter Fehler', {
+    requestId: res.locals.requestId,
+    methode: req.method,
+    pfad: req.originalUrl,
+    status: 500,
+    fehler: fehler instanceof Error ? fehler.message : String(fehler),
+    ...(fehler instanceof Error && fehler.stack ? { stack: fehler.stack } : {}),
+  });
   res.status(500).json({ error: 'Internal Server Error' });
 };

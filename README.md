@@ -179,8 +179,9 @@ Fotos liegen in Supabase Storage. Davor liegt **Firebase Hosting** (Projekt
 
 Secrets kommen aus dem Secret Manager (nicht ins Image): `DATABASE_URL`,
 `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; dazu die Env-Vars
-`NODE_ENV=production` und `DATABASE_SSL=true`. `GET /health` prüft die DB und
-dient als Healthcheck.
+`NODE_ENV=production` und `DATABASE_SSL=true`. `GET /health` prüft die DB (für
+Uptime-Checks/Alarme); `GET /livez` dient als Cloud-Run-Probe (siehe
+„Monitoring & Logging").
 
 API bauen und deployen (aus dem Repo-Wurzelverzeichnis):
 
@@ -240,6 +241,19 @@ Secrets:
 
 Ohne diese Trennung verbindet sich die API als Owner und könnte das Schema
 verändern.
+
+### Monitoring & Logging
+
+- **Strukturiertes Logging:** Jede Anfrage wird als JSON-Zeile protokolliert
+  (`requestId`, Methode, Pfad, Status, Dauer, IP); `warn`/`error` gehen nach
+  stderr. Ausführlichkeit über `LOG_LEVEL` (`debug|info|warn|error|silent`).
+- **Request-ID:** Der Header `x-request-id` wird übernommen oder erzeugt und in
+  der Antwort zurückgegeben – dient der Zuordnung in Cloud Logging.
+- **Probes:** Cloud Run nutzt `GET /livez` (nur Prozess, ohne DB) als Startup-
+  und Liveness-Probe (in `backend/cloudbuild.yaml` gesetzt). `GET /health`
+  prüft die Datenbank und ist für Uptime-Checks/Alarme gedacht.
+- **Alarme:** `backend/scripts/monitoring-alerts.sh` legt (idempotent)
+  Cloud-Monitoring-Policies für 5xx-Rate, Latenz und `database: down` an.
 
 ## Qualitätssicherung
 

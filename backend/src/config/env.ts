@@ -13,6 +13,10 @@ const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  // Log-Ausführlichkeit; 'silent' unterdrückt alle Ausgaben.
+  LOG_LEVEL: z
+    .enum(['debug', 'info', 'warn', 'error', 'silent'])
+    .default('info'),
   DATABASE_URL: z
     .string()
     .min(1)

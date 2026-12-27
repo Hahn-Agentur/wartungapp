@@ -6,6 +6,7 @@ import { erzeugeAuthMiddleware } from '../auth/middleware.js';
 import { corsOriginsAusEnv } from '../config/env.js';
 import type { Database } from '../db/pool.js';
 import { errorHandler, notFound } from './middleware.js';
+import { requestProtokoll } from './request-log.js';
 import {
   erstelleAuthLimiter,
   erstelleGlobalenLimiter,
@@ -51,6 +52,8 @@ export function createApp({
   // Läuft hinter Firebase Hosting/Cloud Run (ein Proxy-Hop) – nötig, damit
   // `req.ip` und damit das Rate-Limiting die echte Client-IP sieht.
   app.set('trust proxy', 1);
+  // Request-ID vergeben/übernehmen und jede Anfrage strukturiert protokollieren.
+  app.use(requestProtokoll);
   app.use(helmet());
   // Nur konfigurierte Origins erlauben; ohne Konfiguration keine CORS-Header
   // (die native App und der Firebase-Proxy sind same-origin).
@@ -60,6 +63,11 @@ export function createApp({
       : cors({ origin: false }),
   );
   app.use(express.json({ limit: '2mb' }));
+
+  // Liveness: nur der Prozess, ohne DB-Zugriff – für Cloud-Run-Probes.
+  app.get('/livez', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
 
   app.get('/health', async (_req, res) => {
     try {

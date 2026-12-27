@@ -22,6 +22,11 @@ describe('loadEnv', () => {
     expect(env.JWT_ACCESS_SECONDS).toBe(1800);
   });
 
+  it('nutzt info als Standard-Log-Level', () => {
+    const env = loadEnv({});
+    expect(env.LOG_LEVEL).toBe('info');
+  });
+
   it('aktiviert Rate-Limiting standardmäßig', () => {
     const env = loadEnv({});
 
