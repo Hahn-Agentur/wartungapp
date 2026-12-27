@@ -120,11 +120,15 @@ async function stelleTokensAus(
 export function erzeugeAuthRouter(
   db: Database,
   auth: RequestHandler,
+  limit?: { login?: RequestHandler; refresh?: RequestHandler },
 ): Router {
   const router = Router();
+  const loginLimiter = limit?.login ? [limit.login] : [];
+  const refreshLimiter = limit?.refresh ? [limit.refresh] : [];
 
   router.post(
     '/api/auth/login',
+    ...loginLimiter,
     asyncHandler(async (req, res) => {
       const { email, passwort } = validiere(loginSchema, req.body);
 
@@ -158,6 +162,7 @@ export function erzeugeAuthRouter(
 
   router.post(
     '/api/auth/refresh',
+    ...refreshLimiter,
     asyncHandler(async (req, res) => {
       const { refreshToken } = validiere(refreshSchema, req.body);
       const tokenHash = hashToken(refreshToken);

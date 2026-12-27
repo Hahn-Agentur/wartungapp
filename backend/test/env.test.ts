@@ -22,6 +22,20 @@ describe('loadEnv', () => {
     expect(env.JWT_ACCESS_SECONDS).toBe(1800);
   });
 
+  it('aktiviert Rate-Limiting standardmäßig', () => {
+    const env = loadEnv({});
+
+    expect(env.RATE_LIMIT_ENABLED).toBe(true);
+    expect(env.RATE_LIMIT_MAX).toBe(300);
+    expect(env.AUTH_RATE_LIMIT_MAX).toBe(10);
+  });
+
+  it('lässt sich das Rate-Limiting abschalten', () => {
+    const env = loadEnv({ RATE_LIMIT_ENABLED: 'false' });
+
+    expect(env.RATE_LIMIT_ENABLED).toBe(false);
+  });
+
   it('akzeptiert ein eigenes Secret in Produktion', () => {
     const env = loadEnv({
       NODE_ENV: 'production',

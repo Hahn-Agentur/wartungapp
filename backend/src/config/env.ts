@@ -25,6 +25,25 @@ const envSchema = z.object({
   JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(30 * 60),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
+  // Rate-Limiting (Schutz vor Brute-Force/Lastspitzen).
+  RATE_LIMIT_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((wert) => wert !== 'false'),
+  RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(900),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  REFRESH_RATE_LIMIT_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60),
+  REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   // Optionaler Objektspeicher (Supabase Storage). Ohne Angabe: lokales Verzeichnis.
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),

@@ -5,6 +5,13 @@ import helmet from 'helmet';
 import { erzeugeAuthMiddleware } from '../auth/middleware.js';
 import type { Database } from '../db/pool.js';
 import { errorHandler, notFound } from './middleware.js';
+import {
+  erstelleAuthLimiter,
+  erstelleGlobalenLimiter,
+  erstelleRefreshLimiter,
+  rateLimitAusEnv,
+  type RateLimitConfig,
+} from './rate-limit.js';
 import { erzeugeAnlagentypenRouter } from '../modules/anlagentypen.js';
 import { erzeugeAuthRouter } from '../modules/auth.js';
 import { erzeugeBerichteRouter } from '../modules/berichte.js';
@@ -17,12 +24,22 @@ import { erzeugeWartungenRouter } from '../modules/wartungen.js';
 
 export interface AppOptions {
   db: Database;
+  /**
+   * Rate-Limiting-Konfiguration. Ohne Angabe greift die Umgebungs-Konfiguration
+   * (`rateLimitAusEnv`); `false` deaktiviert die Limitierung (z. B. in Tests).
+   */
+  rateLimit?: RateLimitConfig | false;
 }
 
-export function createApp({ db }: AppOptions): express.Express {
+export function createApp({ db, rateLimit }: AppOptions): express.Express {
   const app = express();
+  const limitKonfiguration =
+    rateLimit === undefined ? rateLimitAusEnv() : rateLimit;
 
   app.disable('x-powered-by');
+  // Läuft hinter Firebase Hosting/Cloud Run (ein Proxy-Hop) – nötig, damit
+  // `req.ip` und damit das Rate-Limiting die echte Client-IP sieht.
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors());
   app.use(express.json({ limit: '2mb' }));
@@ -36,8 +53,31 @@ export function createApp({ db }: AppOptions): express.Express {
     }
   });
 
+  const globalerLimiter =
+    limitKonfiguration === false
+      ? null
+      : erstelleGlobalenLimiter(limitKonfiguration);
+  const authLimiter =
+    limitKonfiguration === false
+      ? null
+      : erstelleAuthLimiter(limitKonfiguration);
+  const refreshLimiter =
+    limitKonfiguration === false
+      ? null
+      : erstelleRefreshLimiter(limitKonfiguration);
+
+  // Der Healthcheck bleibt unbegrenzt (Cloud-Run-Probes); danach alle API-Routen.
+  if (globalerLimiter) {
+    app.use(globalerLimiter);
+  }
+
   const auth = erzeugeAuthMiddleware(db);
-  app.use(erzeugeAuthRouter(db, auth));
+  app.use(
+    erzeugeAuthRouter(db, auth, {
+      login: authLimiter ?? undefined,
+      refresh: refreshLimiter ?? undefined,
+    }),
+  );
   app.use(erzeugeBerichteRouter(db, auth));
   app.use(erzeugeMasterDataRouter(db, auth));
   app.use(erzeugeAnlagentypenRouter(db, auth));

@@ -69,7 +69,19 @@ beforeAll(async () => {
 
   pool = createPool(VERBINDUNG, { max: 5 });
   db = createDatabase(pool);
-  app = createApp({ db });
+  app = createApp({
+    db,
+    // Global hoch genug für den ganzen Testlauf; Login eng, damit sich der
+    // 429-Fall schnell auslösen lässt.
+    rateLimit: {
+      globalWindowSeconds: 60,
+      globalMax: 100_000,
+      authWindowSeconds: 60,
+      authMax: 3,
+      refreshWindowSeconds: 60,
+      refreshMax: 100,
+    },
+  });
 
   const passwortHash = await bcrypt.hash('geheim1234', 4);
   const benutzer = await db.query<{ id: string; rolle: string }>(
@@ -1345,5 +1357,65 @@ describe('Authentifizierung und Sitzungen', () => {
       .post('/api/auth/refresh')
       .send({ refreshToken });
     expect(nachher.status).toBe(401);
+  });
+});
+
+describe('Rate-Limiting', () => {
+  it('sperrt nach zu vielen Fehlversuchen mit 429', async () => {
+    const email = 'sperre@it.local';
+
+    // `authMax` ist im Test auf 3 gesetzt.
+    for (let versuch = 0; versuch < 3; versuch += 1) {
+      const antwort = await request(app)
+        .post('/api/auth/login')
+        .send({ email, passwort: 'falsch-falsch' });
+      expect(antwort.status).toBe(401);
+    }
+
+    const gesperrt = await request(app)
+      .post('/api/auth/login')
+      .send({ email, passwort: 'falsch-falsch' });
+    expect(gesperrt.status).toBe(429);
+  });
+
+  it('zählt erfolgreiche Anmeldungen nicht gegen das Limit', async () => {
+    const email = 'zaehler@it.local';
+
+    const angelegt = await request(app)
+      .post('/api/benutzer')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Zähler',
+        email,
+        passwort: 'geheim1234',
+        rolle: 'techniker',
+      });
+    expect(angelegt.status).toBe(201);
+
+    // Mehr als `authMax` (3) erfolgreiche Logins sind möglich.
+    for (let versuch = 0; versuch < 5; versuch += 1) {
+      const antwort = await request(app)
+        .post('/api/auth/login')
+        .send({ email, passwort: 'geheim1234' });
+      expect(antwort.status).toBe(200);
+    }
+  });
+
+  it('begrenzt alle API-Anfragen über den globalen Limiter', async () => {
+    const begrenzt = createApp({
+      db,
+      rateLimit: {
+        globalWindowSeconds: 60,
+        globalMax: 2,
+        authWindowSeconds: 60,
+        authMax: 10,
+        refreshWindowSeconds: 60,
+        refreshMax: 100,
+      },
+    });
+
+    expect((await request(begrenzt).get('/api/statistik')).status).toBe(401);
+    expect((await request(begrenzt).get('/api/statistik')).status).toBe(401);
+    expect((await request(begrenzt).get('/api/statistik')).status).toBe(429);
   });
 });
