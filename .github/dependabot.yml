@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # Backend-Abhängigkeiten (npm).
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-dev:
+        dependency-type: development
+      npm-prod:
+        dependency-type: production
+
+  # Flutter/Dart-Abhängigkeiten.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # GitHub Actions selbst aktuell halten.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

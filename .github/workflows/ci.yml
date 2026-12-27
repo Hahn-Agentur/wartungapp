@@ -48,6 +48,9 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      - name: Abhängigkeiten prüfen (npm audit)
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 

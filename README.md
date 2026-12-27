@@ -212,6 +212,34 @@ ausgeführt:
 gcloud run jobs execute wartungs-api-migrate --region europe-west3
 ```
 
+### Automatisiertes Deployment & Rollback
+
+Optional lässt sich der Build per Cloud-Build-Trigger auf jeden Push auf `master`
+auslösen (GitHub-Verbindung in Cloud Build, 2. Generation):
+
+```bash
+gcloud builds triggers create github \
+  --name=wartungs-api-deploy \
+  --repo-name=wartungapp --repo-owner=Hahn-Agentur \
+  --branch-pattern='^master$' \
+  --build-config=backend/cloudbuild.yaml
+```
+
+Die **Migration bleibt bewusst manuell** (`gcloud run jobs execute
+wartungs-api-migrate …`), damit kein Schemawechsel unbeaufsichtigt passiert.
+
+Rollback: vorherige (gesunde) Revision auf 100 % Traffic schieben:
+
+```bash
+gcloud run revisions list --service wartungs-api --region europe-west3
+gcloud run services update-traffic wartungs-api --region europe-west3 \
+  --to-revisions=<REVISION>=100
+```
+
+Migrations-Rollback: das Image der Vorgänger-Revision ausführen
+(`gcloud run jobs execute …` mit älterem Tag) oder die `down()`-Funktion der
+Migration nutzen; bei fehlgeschlagener Migration den Job-Log prüfen.
+
 Firebase Hosting (Reverse-Proxy auf Cloud Run):
 
 ```bash
