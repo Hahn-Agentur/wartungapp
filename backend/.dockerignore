@@ -1,5 +1,24 @@
+# Abhängigkeiten und Build-Artefakte werden im Image neu erzeugt.
 node_modules
 dist
-coverage
+
+# Lokale Laufzeitdaten und Secrets gehören nicht ins Image.
+uploads
+uploads-test
+.pgdata
 .env
+.env.*
 *.log
+
+# Tests, Skripte und Tooling werden fürs Image nicht benötigt.
+test
+coverage
+scripts/dev-db.mjs
+scripts/db-reset.mjs
+
+# Docker-Metadaten und VCS.
+Dockerfile
+.dockerignore
+cloudbuild.yaml
+.git
+.gitignore

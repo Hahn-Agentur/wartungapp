@@ -8,13 +8,17 @@ const pool = createPool(env.DATABASE_URL, {
 });
 const app = createApp({ db: createDatabase(pool) });
 
-const server = app.listen(env.PORT, () => {
+// Cloud Run (und Container allgemein) erwarten, dass auf allen Interfaces
+// gelauscht wird; der Port kommt flexibel aus process.env.PORT.
+const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log(`Wartungs-API läuft auf Port ${env.PORT} (${env.NODE_ENV})`);
 });
 
 async function herunterfahren(signal: string): Promise<void> {
   console.log(`${signal} empfangen, fahre herunter ...`);
-  server.close();
+
+  // Laufende Anfragen zu Ende bedienen, dann den DB-Pool schließen.
+  await new Promise<void>((fertig) => server.close(() => fertig()));
   await pool.end();
   process.exit(0);
 }

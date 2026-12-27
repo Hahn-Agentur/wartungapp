@@ -60,5 +60,8 @@ backend/uploads-test/
 *.sqlite
 *.sqlite-journal
 
+# Firebase (lokaler Deploy-Cache)
+.firebase/
+
 # OpenCode (lokale Agent-Konfiguration)
 .opencode/

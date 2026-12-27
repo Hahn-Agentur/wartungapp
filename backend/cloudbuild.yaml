@@ -1,0 +1,81 @@
+# Cloud Build → Artifact Registry → Cloud Run (API).
+#
+# Aufruf aus dem Repo-Wurzelverzeichnis:
+#   gcloud builds submit --config backend/cloudbuild.yaml
+#
+# Voraussetzungen:
+#   - Artifact-Registry-Repository existiert in _REGION (Name: _REPOSITORY).
+#   - Cloud Run Service und (optional) der Migrations-Job sind angelegt bzw.
+#     werden hier beim ersten Lauf erzeugt.
+#   - Secrets liegen in Secret Manager (siehe _SECRETS) und werden nicht im
+#     Image oder in dieser Datei abgelegt.
+#
+# Migrationen laufen NICHT automatisch: Der Job `_SERVICE-migrate` wird nur
+# hier definiert und muss bei Bedarf manuell gestartet werden:
+#   gcloud run jobs execute <_SERVICE>-migrate --region <_REGION>
+
+substitutions:
+  _REGION: europe-west3
+  _SERVICE: wartungs-api
+  _REPOSITORY: wartungs-api
+  _IMAGE: ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}
+  # Nicht-geheime Umgebungsvariablen der API.
+  _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true
+  # Aus Secret Manager injizierte Variablen (Name=secret:version).
+  _SECRETS: DATABASE_URL=supabase-database-url:latest,JWT_SECRET=jwt-secret:latest,SUPABASE_URL=supabase-url:latest,SUPABASE_SERVICE_ROLE_KEY=supabase-service-role-key:latest
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    dir: backend
+    args:
+      - build
+      - -t
+      - ${_IMAGE}:$SHORT_SHA
+      - -t
+      - ${_IMAGE}:latest
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - ${_IMAGE}
+
+  - id: deploy-api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_IMAGE}:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --port=8080
+      - --allow-unauthenticated
+      - --set-env-vars=${_ENV_VARS}
+      - --set-secrets=${_SECRETS}
+
+  - id: deploy-migrate-job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - jobs
+      - deploy
+      - ${_SERVICE}-migrate
+      - --image=${_IMAGE}:$SHORT_SHA
+      - --region=${_REGION}
+      - --command=npm
+      - --args=run,migrate
+      - --set-env-vars=${_ENV_VARS}
+      - --set-secrets=${_SECRETS}
+
+images:
+  - ${_IMAGE}:$SHORT_SHA
+  - ${_IMAGE}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY
