@@ -27,6 +27,15 @@ describe('loadEnv', () => {
     expect(env.LOG_LEVEL).toBe('info');
   });
 
+  it('setzt sinnvolle DB-Timeouts als Standard', () => {
+    const env = loadEnv({});
+
+    expect(env.DB_CONNECT_TIMEOUT_MS).toBe(10_000);
+    expect(env.DB_IDLE_TIMEOUT_MS).toBe(30_000);
+    expect(env.DB_STATEMENT_TIMEOUT_MS).toBe(15_000);
+    expect(env.DB_IDLE_TX_TIMEOUT_MS).toBe(15_000);
+  });
+
   it('aktiviert Rate-Limiting standardmäßig', () => {
     const env = loadEnv({});
 

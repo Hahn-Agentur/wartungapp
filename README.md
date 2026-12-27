@@ -168,6 +168,12 @@ Das Backend verbindet sich per `pg` direkt mit PostgreSQL. Für Supabase:
    auf Schema `app` entziehen; das Backend verbindet sich als Owner-Rolle.
 4. Keine Supabase-SDKs in der App und keinen Service-Role-Key im Backend.
 
+Pool und Timeouts: `DB_POOL_MAX` je Instanz klein halten (`DB_POOL_MAX` ×
+max. Cloud-Run-Instanzen ≤ Supabase-Verbindungslimit; beim Pooler zählt dessen
+Limit). Verbindungsaufbau/-idle über `DB_CONNECT_TIMEOUT_MS`/`DB_IDLE_TIMEOUT_MS`,
+serverseitig `statement_timeout`/`idle_in_transaction_session_timeout` über
+`DB_STATEMENT_TIMEOUT_MS`/`DB_IDLE_TX_TIMEOUT_MS`.
+
 Für die Entwicklung bleibt die lokale Datenbank die schnellere Wahl.
 
 ## Deployment (Cloud Run + Firebase Hosting)

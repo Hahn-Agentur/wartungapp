@@ -23,6 +23,12 @@ const envSchema = z.object({
     .default('postgres://wartung:wartung@localhost:5432/wartung'),
   DATABASE_SSL: boolAusEnv,
   DB_POOL_MAX: z.coerce.number().int().positive().max(50).default(5),
+  // Timeouts (Millisekunden): Verbindungsaufbau, ungenutzte Verbindungen,
+  // Statement-Laufzeit und Leerlauf in einer Transaktion.
+  DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  DB_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  DB_IDLE_TX_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
   JWT_SECRET: z.string().min(16).default(DEV_SECRET),
   // Kurze Lebensdauer; die App erneuert abgelaufene Access-Tokens automatisch
   // über den Refresh-Token (siehe `lib/services/api_client.dart`).

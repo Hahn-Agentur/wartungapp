@@ -19,16 +19,42 @@ export interface Database {
 export interface PoolOptions {
   max?: number;
   ssl?: boolean;
+  /** Maximale Wartezeit auf eine freie Verbindung (ms). */
+  connectionTimeoutMillis?: number;
+  /** Verbindungen, die so lange ungenutzt sind, werden geschlossen (ms). */
+  idleTimeoutMillis?: number;
+  /** Serverseitiges Statement-Timeout (ms). */
+  statementTimeoutMillis?: number;
+  /** Serverseitiges Timeout für Transaktionen im Leerlauf (ms). */
+  idleInTransactionTimeoutMillis?: number;
 }
 
 export function createPool(
   connectionString: string,
   options: PoolOptions = {},
 ): pg.Pool {
+  // Serverseitige Timeouts als Verbindungs-Optionen durchreichen; sie greifen
+  // unabhängig von der Anwendung und verhindern hängende Abfragen/Transaktionen.
+  const serverOptionen: string[] = [];
+  if (options.statementTimeoutMillis !== undefined) {
+    serverOptionen.push(`-c statement_timeout=${options.statementTimeoutMillis}`);
+  }
+  if (options.idleInTransactionTimeoutMillis !== undefined) {
+    serverOptionen.push(
+      `-c idle_in_transaction_session_timeout=${options.idleInTransactionTimeoutMillis}`,
+    );
+  }
+
   return new Pool({
     connectionString,
     max: options.max ?? 10,
     ssl: options.ssl ? { rejectUnauthorized: false } : undefined,
+    connectionTimeoutMillis: options.connectionTimeoutMillis,
+    idleTimeoutMillis: options.idleTimeoutMillis,
+    application_name: 'wartungs-api',
+    ...(serverOptionen.length > 0
+      ? { options: serverOptionen.join(' ') }
+      : {}),
   });
 }
 

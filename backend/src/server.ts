@@ -5,6 +5,10 @@ import { createApp } from './http/app.js';
 const pool = createPool(env.DATABASE_URL, {
   max: env.DB_POOL_MAX,
   ssl: env.DATABASE_SSL,
+  connectionTimeoutMillis: env.DB_CONNECT_TIMEOUT_MS,
+  idleTimeoutMillis: env.DB_IDLE_TIMEOUT_MS,
+  statementTimeoutMillis: env.DB_STATEMENT_TIMEOUT_MS,
+  idleInTransactionTimeoutMillis: env.DB_IDLE_TX_TIMEOUT_MS,
 });
 const app = createApp({ db: createDatabase(pool) });
 
