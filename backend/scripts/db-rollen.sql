@@ -50,7 +50,7 @@ REVOKE UPDATE ON
   app.aenderungslog
 FROM wartungs_app;
 
--- 7) Sequenzen (u. a. app.aenderungslog_seq für `bigserial`).
+-- 7) Sequenzen (u. a. aenderungslog_seq_seq aus `bigserial`).
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO wartungs_app;
 
 -- 8) Künftige Objekte, die die Migrationsrolle anlegt, automatisch freigeben.
