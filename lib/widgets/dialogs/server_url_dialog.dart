@@ -3,9 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/api_client.dart';
 
 class ServerUrlDialog extends StatefulWidget {
-  const ServerUrlDialog({super.key, required this.aktuelleUrl});
+  const ServerUrlDialog({
+    super.key,
+    required this.aktuelleUrl,
+    this.nurHttps = false,
+  });
 
   final String aktuelleUrl;
+
+  /// Erzwingt eine `https://`-Adresse (im Release-Build aktiv).
+  final bool nurHttps;
 
   @override
   State<ServerUrlDialog> createState() => _ServerUrlDialogState();
@@ -45,24 +52,35 @@ class _ServerUrlDialogState extends State<ServerUrlDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Adresse des Wartungs-Backends. Im lokalen Debug-Betrieb '
-                'mit http:// und der IP des Rechners, z. B. '
-                'http://192.168.178.24:3000.',
+              Text(
+                widget.nurHttps
+                    ? 'Adresse des Wartungs-Backends. Bitte eine verschlüsselte '
+                          'HTTPS-Adresse angeben, '
+                          'z. B. https://wartung.example.com.'
+                    : 'Adresse des Wartungs-Backends. Im lokalen Debug-Betrieb '
+                          'mit http:// und der IP des Rechners, z. B. '
+                          'http://192.168.178.24:3000.',
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _controller,
                 autofocus: true,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Server-URL',
-                  hintText: 'http://192.168.178.24:3000',
-                  border: OutlineInputBorder(),
+                  hintText: widget.nurHttps
+                      ? 'https://wartung.example.com'
+                      : 'http://192.168.178.24:3000',
+                  border: const OutlineInputBorder(),
                 ),
-                validator: (wert) => normalisiereBasisUrl(wert) == null
-                    ? 'Bitte eine gültige Adresse mit http:// oder https:// '
-                          'eingeben.'
+                validator: (wert) =>
+                    normalisiereBasisUrl(wert, nurHttps: widget.nurHttps) ==
+                        null
+                    ? (widget.nurHttps
+                          ? 'Bitte eine gültige, verschlüsselte Adresse mit '
+                                'https:// eingeben.'
+                          : 'Bitte eine gültige Adresse mit http:// oder '
+                                'https:// eingeben.')
                     : null,
                 onFieldSubmitted: (_) => _speichern(),
               ),

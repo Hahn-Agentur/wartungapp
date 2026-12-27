@@ -6,6 +6,46 @@ import 'package:http/testing.dart';
 import 'package:wartungs_app/services/api_client.dart';
 
 void main() {
+  group('normalisiereBasisUrl', () {
+    test(
+      'normalisiert https und entfernt Schrägstriche, Query und Fragment',
+      () {
+        expect(
+          normalisiereBasisUrl(' https://wartung.example.com/api/?x=1#f '),
+          'https://wartung.example.com/api',
+        );
+      },
+    );
+
+    test('akzeptiert http ohne HTTPS-Zwang', () {
+      expect(
+        normalisiereBasisUrl('http://192.168.178.24:3000'),
+        'http://192.168.178.24:3000',
+      );
+    });
+
+    test('lehnt http bei HTTPS-Zwang ab', () {
+      expect(
+        normalisiereBasisUrl('http://192.168.178.24:3000', nurHttps: true),
+        isNull,
+      );
+    });
+
+    test('akzeptiert https bei HTTPS-Zwang', () {
+      expect(
+        normalisiereBasisUrl('https://wartung.example.com', nurHttps: true),
+        'https://wartung.example.com',
+      );
+    });
+
+    test('lehnt ungültige Eingaben und fremde Schemata ab', () {
+      expect(normalisiereBasisUrl(null), isNull);
+      expect(normalisiereBasisUrl('   '), isNull);
+      expect(normalisiereBasisUrl('kein-schema'), isNull);
+      expect(normalisiereBasisUrl('ftp://host/pfad'), isNull);
+    });
+  });
+
   test('meldet an und speichert die Tokens', () async {
     final store = InMemoryTokenStore();
     final client = ApiClient(

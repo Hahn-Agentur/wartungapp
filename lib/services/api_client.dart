@@ -25,14 +25,18 @@ const String apiBasisUrl = String.fromEnvironment(
 /// Prüft und normalisiert eine vom Benutzer eingegebene Server-URL.
 ///
 /// Liefert `null`, wenn die Eingabe keine gültige HTTP(S)-Adresse ist.
+/// Mit [nurHttps] werden unverschlüsselte `http://`-Adressen abgelehnt; im
+/// Release-Build wird das über `nurHttpsProvider` erzwungen, damit keine
+/// Zugangsdaten im Klartext übertragen werden.
 /// Entfernt Leerzeichen, abschließende Schrägstriche sowie Query/Fragment.
-String? normalisiereBasisUrl(String? eingabe) {
+String? normalisiereBasisUrl(String? eingabe, {bool nurHttps = false}) {
   final text = eingabe?.trim();
   if (text == null || text.isEmpty) return null;
 
   final uri = Uri.tryParse(text);
   if (uri == null || uri.host.isEmpty) return null;
   if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  if (nurHttps && uri.scheme != 'https') return null;
 
   var pfad = uri.path;
   while (pfad.endsWith('/')) {

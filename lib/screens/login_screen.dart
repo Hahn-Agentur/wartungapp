@@ -73,7 +73,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final neueUrl = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => ServerUrlDialog(aktuelleUrl: aktuelle),
+      builder: (dialogContext) => ServerUrlDialog(
+        aktuelleUrl: aktuelle,
+        nurHttps: ref.read(nurHttpsProvider),
+      ),
     );
 
     if (!mounted || neueUrl == null) return;
