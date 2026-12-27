@@ -25,6 +25,10 @@ const envSchema = z.object({
   JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(30 * 60),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
+  // Kommagetrennte Liste erlaubter CORS-Origins (Web-Clients). Leer/ungesetzt
+  // bedeutet: keine CORS-Header (die native App und Firebase-Proxy brauchen
+  // kein CORS).
+  CORS_ORIGINS: z.string().optional(),
   // Rate-Limiting (Schutz vor Brute-Force/Lastspitzen).
   RATE_LIMIT_ENABLED: z
     .enum(['true', 'false'])
@@ -65,3 +69,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 }
 
 export const env = loadEnv();
+
+/** Zerlegt die kommagetrennte `CORS_ORIGINS`-Liste in einzelne Origins. */
+export function parseCorsOrigins(wert: string | undefined): string[] {
+  return (wert ?? '')
+    .split(',')
+    .map((eintrag) => eintrag.trim())
+    .filter((eintrag) => eintrag.length > 0);
+}
+
+/** Erlaubte CORS-Origins aus der Umgebung (leer = kein CORS). */
+export function corsOriginsAusEnv(): string[] {
+  return parseCorsOrigins(env.CORS_ORIGINS);
+}

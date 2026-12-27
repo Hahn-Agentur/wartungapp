@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadEnv } from '../src/config/env.js';
+import { loadEnv, parseCorsOrigins } from '../src/config/env.js';
 
 describe('loadEnv', () => {
   it('nutzt sinnvolle Standardwerte für die Entwicklung', () => {
@@ -43,5 +43,18 @@ describe('loadEnv', () => {
     });
 
     expect(env.NODE_ENV).toBe('production');
+  });
+});
+
+describe('parseCorsOrigins', () => {
+  it('liefert eine leere Liste ohne Angabe', () => {
+    expect(parseCorsOrigins(undefined)).toEqual([]);
+    expect(parseCorsOrigins('')).toEqual([]);
+  });
+
+  it('zerlegt kommagetrennte Origins und ignoriert Leerraum', () => {
+    expect(
+      parseCorsOrigins('https://a.example.com, https://b.example.com ,'),
+    ).toEqual(['https://a.example.com', 'https://b.example.com']);
   });
 });

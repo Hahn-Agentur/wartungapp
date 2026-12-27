@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 
 import { erzeugeAuthMiddleware } from '../auth/middleware.js';
+import { corsOriginsAusEnv } from '../config/env.js';
 import type { Database } from '../db/pool.js';
 import { errorHandler, notFound } from './middleware.js';
 import {
@@ -29,19 +30,35 @@ export interface AppOptions {
    * (`rateLimitAusEnv`); `false` deaktiviert die Limitierung (z. B. in Tests).
    */
   rateLimit?: RateLimitConfig | false;
+  /**
+   * Erlaubte CORS-Origins. Ohne Angabe aus der Umgebung (`CORS_ORIGINS`);
+   * eine leere Liste deaktiviert CORS komplett.
+   */
+  corsOrigins?: string[];
 }
 
-export function createApp({ db, rateLimit }: AppOptions): express.Express {
+export function createApp({
+  db,
+  rateLimit,
+  corsOrigins,
+}: AppOptions): express.Express {
   const app = express();
   const limitKonfiguration =
     rateLimit === undefined ? rateLimitAusEnv() : rateLimit;
+  const erlaubteOrigins = corsOrigins ?? corsOriginsAusEnv();
 
   app.disable('x-powered-by');
   // Läuft hinter Firebase Hosting/Cloud Run (ein Proxy-Hop) – nötig, damit
   // `req.ip` und damit das Rate-Limiting die echte Client-IP sieht.
   app.set('trust proxy', 1);
   app.use(helmet());
-  app.use(cors());
+  // Nur konfigurierte Origins erlauben; ohne Konfiguration keine CORS-Header
+  // (die native App und der Firebase-Proxy sind same-origin).
+  app.use(
+    erlaubteOrigins.length > 0
+      ? cors({ origin: erlaubteOrigins })
+      : cors({ origin: false }),
+  );
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/health', async (_req, res) => {
