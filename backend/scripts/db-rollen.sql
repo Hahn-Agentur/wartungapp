@@ -39,9 +39,18 @@ GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA app TO wartungs_app;
 GRANT DELETE ON
   app.anlagentyp_komponenten,
   app.komponenten_vorlage_felder,
-  app.refresh_tokens,
-  app.rate_limit
+  app.refresh_tokens
 TO wartungs_app;
+
+-- app.rate_limit entsteht erst mit Migration 12. Damit das Skript auch davor
+-- (idempotent) läuft, die Zeile absichern; nach der Migration erneut ausführen.
+DO $$
+BEGIN
+  IF to_regclass('app.rate_limit') IS NOT NULL THEN
+    EXECUTE 'GRANT DELETE ON app.rate_limit TO wartungs_app';
+  END IF;
+END
+$$;
 
 -- 6) Append-only-Tabellen dürfen nur lesen/einfügen (Trigger erzwingen das
 --    zusätzlich; das Entziehen der Rechte ist die zweite Absicherung).
