@@ -1252,3 +1252,98 @@ describe('Berichte', () => {
     expect(ids).not.toContain(technikerBerichtId);
   });
 });
+
+describe('Authentifizierung und Sitzungen', () => {
+  const passwort = 'geheim1234';
+
+  async function legeBenutzerAn(email: string): Promise<string> {
+    const antwort = await request(app)
+      .post('/api/benutzer')
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Sitzungstest', email, passwort, rolle: 'techniker' });
+
+    expect(antwort.status).toBe(201);
+    return antwort.body.id as string;
+  }
+
+  async function meldeAn(email: string): Promise<string> {
+    const antwort = await request(app)
+      .post('/api/auth/login')
+      .send({ email, passwort });
+
+    expect(antwort.status).toBe(200);
+    return antwort.body.refreshToken as string;
+  }
+
+  it('weist eine unbekannte E-Mail ab', async () => {
+    const antwort = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'gibt-es-nicht@it.local', passwort });
+
+    expect(antwort.status).toBe(401);
+  });
+
+  it('löst einen Refresh-Token nur einmal ein', async () => {
+    const email = 'refresh@it.local';
+    await legeBenutzerAn(email);
+    const refreshToken = await meldeAn(email);
+
+    const erste = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+    expect(erste.status).toBe(200);
+    expect(erste.body.refreshToken).not.toBe(refreshToken);
+
+    const zweite = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+    expect(zweite.status).toBe(401);
+  });
+
+  it('erlaubt bei parallelem Refresh nur eine Einlösung', async () => {
+    const email = 'parallel@it.local';
+    await legeBenutzerAn(email);
+    const refreshToken = await meldeAn(email);
+
+    const [a, b] = await Promise.all([
+      request(app).post('/api/auth/refresh').send({ refreshToken }),
+      request(app).post('/api/auth/refresh').send({ refreshToken }),
+    ]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 401]);
+  });
+
+  it('widerruft Sitzungen bei Passwortwechsel', async () => {
+    const email = 'passwortwechsel@it.local';
+    const id = await legeBenutzerAn(email);
+    const refreshToken = await meldeAn(email);
+
+    const geaendert = await request(app)
+      .patch(`/api/benutzer/${id}`)
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ passwort: 'neues-passwort-123' });
+    expect(geaendert.status).toBe(200);
+
+    const nachher = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+    expect(nachher.status).toBe(401);
+  });
+
+  it('widerruft Sitzungen bei Deaktivierung', async () => {
+    const email = 'deaktiviert@it.local';
+    const id = await legeBenutzerAn(email);
+    const refreshToken = await meldeAn(email);
+
+    const deaktiviert = await request(app)
+      .patch(`/api/benutzer/${id}`)
+      .set('authorization', `Bearer ${adminToken}`)
+      .send({ aktiv: false });
+    expect(deaktiviert.status).toBe(200);
+
+    const nachher = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+    expect(nachher.status).toBe(401);
+  });
+});

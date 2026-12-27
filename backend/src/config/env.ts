@@ -20,7 +20,9 @@ const envSchema = z.object({
   DATABASE_SSL: boolAusEnv,
   DB_POOL_MAX: z.coerce.number().int().positive().max(50).default(5),
   JWT_SECRET: z.string().min(16).default(DEV_SECRET),
-  JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(12 * 60 * 60),
+  // Kurze Lebensdauer; die App erneuert abgelaufene Access-Tokens automatisch
+  // über den Refresh-Token (siehe `lib/services/api_client.dart`).
+  JWT_ACCESS_SECONDS: z.coerce.number().int().positive().default(30 * 60),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./uploads'),
   // Optionaler Objektspeicher (Supabase Storage). Ohne Angabe: lokales Verzeichnis.

@@ -50,7 +50,46 @@ const benutzerAendernSchema = z.object({
   aktiv: z.boolean().optional(),
 });
 
-function oeffentlich(zeile: BenutzerZeile): Benutzer {
+/**
+ * Fester Bcrypt-Hash (Cost 10) für den Vergleich, wenn keine Benutzerzeile
+ * gefunden wurde. So dauert der Login bei unbekannter E-Mail genauso lange wie
+ * bei falschem Passwort und verrät nicht, ob ein Konto existiert
+ * (Timing-Enumeration).
+ */
+const DUMMY_PASSWORT_HASH = bcrypt.hashSync(
+  'kein-konto-vorhanden-platzhalter',
+  10,
+);
+
+/** Löscht abgelaufene/widerrufene Refresh-Tokens (best effort). */
+async function raeumeRefreshTokensAuf(db: Database): Promise<void> {
+  try {
+    await db.query(
+      `DELETE FROM app.refresh_tokens
+        WHERE laeuft_ab_am < now() - interval '7 days'
+           OR widerrufen_am < now() - interval '7 days'`,
+    );
+  } catch {
+    // Aufräumen darf Login/Refresh nicht blockieren.
+  }
+}
+
+/** Widerruft alle offenen Refresh-Tokens eines Benutzers. */
+async function widerrufeSitzungen(
+  db: Database,
+  benutzerId: string,
+): Promise<void> {
+  await db.query(
+    `UPDATE app.refresh_tokens
+        SET widerrufen_am = now()
+      WHERE benutzer_id = $1 AND widerrufen_am IS NULL`,
+    [benutzerId],
+  );
+}
+
+function oeffentlich(
+  zeile: Pick<BenutzerZeile, 'id' | 'name' | 'email' | 'rolle'>,
+): Benutzer {
   return {
     id: zeile.id,
     name: zeile.name,
@@ -97,9 +136,12 @@ export function erzeugeAuthRouter(
       );
       const zeile = rows[0];
 
-      const passwortOk = zeile
-        ? await bcrypt.compare(passwort, zeile.passwort_hash)
-        : false;
+      // Immer vergleichen (auch ohne Treffer), damit die Antwortzeit nicht
+      // verrät, ob die E-Mail existiert.
+      const passwortOk = await bcrypt.compare(
+        passwort,
+        zeile?.passwort_hash ?? DUMMY_PASSWORT_HASH,
+      );
 
       if (!zeile || !passwortOk) {
         throw new HttpError(401, 'E-Mail oder Passwort ist falsch');
@@ -107,6 +149,8 @@ export function erzeugeAuthRouter(
 
       const benutzer = oeffentlich(zeile);
       const tokens = await stelleTokensAus(db, benutzer);
+
+      void raeumeRefreshTokensAuf(db);
 
       res.json({ ...tokens, benutzer });
     }),
@@ -118,46 +162,53 @@ export function erzeugeAuthRouter(
       const { refreshToken } = validiere(refreshSchema, req.body);
       const tokenHash = hashToken(refreshToken);
 
-      const { rows } = await db.query<BenutzerZeile & { token_id: string }>(
-        `SELECT b.id, b.name, b.email, b.rolle, b.passwort_hash, b.aktiv,
-                r.id AS token_id
-           FROM app.refresh_tokens r
-           JOIN app.benutzer b ON b.id = r.benutzer_id
-          WHERE r.token_hash = $1
-            AND r.widerrufen_am IS NULL
-            AND r.laeuft_ab_am > now()
-            AND b.aktiv = true`,
-        [tokenHash],
-      );
-      const zeile = rows[0];
-
-      if (!zeile) {
-        throw new HttpError(401, 'Refresh-Token ist ungültig oder abgelaufen');
-      }
-
-      const benutzer = oeffentlich(zeile);
-      const neuerRefreshToken = erzeugeRefreshToken();
-      const laeuftAb = new Date(
-        Date.now() + env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
-      );
-
-      await db.transaction(async (tx) => {
-        await tx.query(
-          'UPDATE app.refresh_tokens SET widerrufen_am = now() WHERE id = $1',
-          [zeile.token_id],
+      // Einlösung und Rotation atomar in einer Transaktion: So kann derselbe
+      // Refresh-Token nicht zweimal (auch nicht parallel) eingelöst werden.
+      const ergebnis = await db.transaction(async (tx) => {
+        const { rows } = await tx.query<
+          Pick<BenutzerZeile, 'id' | 'name' | 'email' | 'rolle'>
+        >(
+          `UPDATE app.refresh_tokens r
+              SET widerrufen_am = now()
+             FROM app.benutzer b
+            WHERE b.id = r.benutzer_id
+              AND r.token_hash = $1
+              AND r.widerrufen_am IS NULL
+              AND r.laeuft_ab_am > now()
+              AND b.aktiv = true
+        RETURNING b.id, b.name, b.email, b.rolle`,
+          [tokenHash],
         );
+        const zeile = rows[0];
+
+        if (!zeile) {
+          throw new HttpError(
+            401,
+            'Refresh-Token ist ungültig oder abgelaufen',
+          );
+        }
+
+        const neuerRefreshToken = erzeugeRefreshToken();
+        const laeuftAb = new Date(
+          Date.now() + env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
+        );
+
         await tx.query(
           `INSERT INTO app.refresh_tokens
              (benutzer_id, token_hash, laeuft_ab_am)
            VALUES ($1, $2, $3)`,
-          [benutzer.id, hashToken(neuerRefreshToken), laeuftAb],
+          [zeile.id, hashToken(neuerRefreshToken), laeuftAb],
         );
+
+        return { benutzer: oeffentlich(zeile), neuerRefreshToken };
       });
 
+      void raeumeRefreshTokensAuf(db);
+
       res.json({
-        accessToken: erzeugeAccessToken(benutzer),
-        refreshToken: neuerRefreshToken,
-        benutzer,
+        accessToken: erzeugeAccessToken(ergebnis.benutzer),
+        refreshToken: ergebnis.neuerRefreshToken,
+        benutzer: ergebnis.benutzer,
       });
     }),
   );
@@ -276,6 +327,11 @@ export function erzeugeAuthRouter(
 
       if (!rows[0]) {
         throw new HttpError(404, 'Benutzer nicht gefunden');
+      }
+
+      // Passwortwechsel oder Deaktivierung beendet bestehende Sitzungen.
+      if (eingabe.passwort !== undefined || eingabe.aktiv === false) {
+        await widerrufeSitzungen(db, id);
       }
 
       res.json(oeffentlich(rows[0]));

@@ -16,6 +16,12 @@ describe('loadEnv', () => {
     );
   });
 
+  it('nutzt eine kurze Access-Token-Lebensdauer als Standard', () => {
+    const env = loadEnv({});
+
+    expect(env.JWT_ACCESS_SECONDS).toBe(1800);
+  });
+
   it('akzeptiert ein eigenes Secret in Produktion', () => {
     const env = loadEnv({
       NODE_ENV: 'production',
