@@ -185,13 +185,16 @@ dient als Healthcheck.
 API bauen und deployen (aus dem Repo-Wurzelverzeichnis):
 
 ```bash
-gcloud builds submit --config backend/cloudbuild.yaml
+gcloud builds submit --config backend/cloudbuild.yaml \
+  --substitutions=SHORT_SHA=$(git rev-parse --short HEAD)
 ```
 
 Das baut/pusht das Image (Artifact Registry) und deployt den Service
 `wartungs-api` (`--port=8080`, `--allow-unauthenticated`) sowie den Job
-`wartungs-api-migrate`. Region/Service/Repo sind über Substitutions (`_REGION`
-Default `europe-west3`) einstellbar.
+`wartungs-api-migrate`. Region/Service sind über Substitutions (`_REGION`/
+`_SERVICE`) einstellbar; das Image-Target `_IMAGE` ist fest auf
+`europe-west3-docker.pkg.dev/$PROJECT_ID/wartungs-api/wartungs-api` gesetzt
+(verschachtelte Substitutions sind in `substitutions:` nicht erlaubt).
 
 Migrationen laufen **nicht** beim Start und werden als separater Job
 ausgeführt:

@@ -1,10 +1,11 @@
 # Cloud Build → Artifact Registry → Cloud Run (API).
 #
 # Aufruf aus dem Repo-Wurzelverzeichnis:
-#   gcloud builds submit --config backend/cloudbuild.yaml
+#   gcloud builds submit --config backend/cloudbuild.yaml \
+#     --substitutions=SHORT_SHA=$(git rev-parse --short HEAD)
 #
 # Voraussetzungen:
-#   - Artifact-Registry-Repository existiert in _REGION (Name: _REPOSITORY).
+#   - Artifact-Registry-Repository `wartungs-api` existiert in europe-west3.
 #   - Cloud Run Service und (optional) der Migrations-Job sind angelegt bzw.
 #     werden hier beim ersten Lauf erzeugt.
 #   - Secrets liegen in Secret Manager (siehe _SECRETS) und werden nicht im
@@ -17,8 +18,9 @@
 substitutions:
   _REGION: europe-west3
   _SERVICE: wartungs-api
-  _REPOSITORY: wartungs-api
-  _IMAGE: ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE}
+  # Cloud Build erlaubt in `substitutions:` keine verschachtelten Referenzen auf
+  # andere benutzerdefinierte Substitutions – daher der feste Image-Pfad.
+  _IMAGE: europe-west3-docker.pkg.dev/$PROJECT_ID/wartungs-api/wartungs-api
   # Nicht-geheime Umgebungsvariablen der API.
   _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true
   # Aus Secret Manager injizierte Variablen (Name=secret:version).
