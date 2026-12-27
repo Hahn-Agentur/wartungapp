@@ -170,6 +170,50 @@ Das Backend verbindet sich per `pg` direkt mit PostgreSQL. Für Supabase:
 
 Für die Entwicklung bleibt die lokale Datenbank die schnellere Wahl.
 
+## Deployment (Cloud Run + Firebase Hosting)
+
+Die API läuft als Container auf **Google Cloud Run** (Service `wartungs-api`,
+Region `europe-west3`); die Datenbank ist gehostetes PostgreSQL (Supabase),
+Fotos liegen in Supabase Storage. Davor liegt **Firebase Hosting** (Projekt
+`wartungmanagement`) als öffentlicher Reverse-Proxy.
+
+Secrets kommen aus dem Secret Manager (nicht ins Image): `DATABASE_URL`,
+`JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; dazu die Env-Vars
+`NODE_ENV=production` und `DATABASE_SSL=true`. `GET /health` prüft die DB und
+dient als Healthcheck.
+
+API bauen und deployen (aus dem Repo-Wurzelverzeichnis):
+
+```bash
+gcloud builds submit --config backend/cloudbuild.yaml
+```
+
+Das baut/pusht das Image (Artifact Registry) und deployt den Service
+`wartungs-api` (`--port=8080`, `--allow-unauthenticated`) sowie den Job
+`wartungs-api-migrate`. Region/Service/Repo sind über Substitutions (`_REGION`
+Default `europe-west3`) einstellbar.
+
+Migrationen laufen **nicht** beim Start und werden als separater Job
+ausgeführt:
+
+```bash
+gcloud run jobs execute wartungs-api-migrate --region europe-west3
+```
+
+Firebase Hosting (Reverse-Proxy auf Cloud Run):
+
+```bash
+firebase deploy --only hosting
+```
+
+Konfiguration in `firebase.json`/`.firebaserc`; der Rewrite `**` zeigt auf den
+Service `wartungs-api` in `europe-west3`. Ohne Supabase-Storage-Vars fällt der
+Foto-Speicher auf das lokale, auf Cloud Run nicht persistente `UPLOAD_DIR`
+zurück – Storage-Vars daher setzen.
+
+Die App spricht die API-URL über `--dart-define=API_BASE_URL=...` an (Release:
+HTTPS), z. B. `https://wartungmanagement.web.app`.
+
 ## Qualitätssicherung
 
 ```bash
@@ -189,6 +233,11 @@ npm run build
 Die Integrationstests starten eine eigene PostgreSQL-Instanz auf Port `55432`,
 wenden alle Migrationen an und prüfen Auth/RBAC, Statuswechsel, Historie,
 Fotos sowie Sync inklusive Konflikten und Idempotenz.
+
+Die GitHub-Actions-CI (`.github/workflows/ci.yml`) prüft bei Push auf
+`master`/`main` und bei Pull Requests dasselbe: Flutter (Format, Analyse,
+Tests) und Backend (Typecheck, Unit- und Integrationstests). Deployments löst
+die CI nicht aus.
 
 ## Code-Generierung (Drift)
 
