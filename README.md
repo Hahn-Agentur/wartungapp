@@ -214,6 +214,29 @@ zurück – Storage-Vars daher setzen.
 Die App spricht die API-URL über `--dart-define=API_BASE_URL=...` an (Release:
 HTTPS), z. B. `https://wartungmanagement.web.app`.
 
+### Datenbankrollen trennen
+
+Die API verbindet sich in Produktion mit einer eingeschränkten **Laufzeitrolle**
+(`wartungs_app`: nur DML auf Schema `app`, kein DDL). Migrationen laufen als
+**Owner-/Migrationsrolle** mit eigener Verbindung.
+
+```bash
+# 1. Rolle + Rechte anlegen (als Owner/Migrationsrolle ausführen)
+psql "$DATABASE_URL_MIGRATE" -f backend/scripts/db-rollen.sql
+
+# 2. Passwort setzen (z. B. im Supabase-SQL-Editor oder per psql)
+#    ALTER ROLE wartungs_app WITH PASSWORD '<starkes-passwort>';
+```
+
+Secrets:
+- `supabase-database-url` → `postgres://wartungs_app:<passwort>@<host>:5432/postgres`
+  (Runtime-Rolle, für den API-Service).
+- `supabase-database-url-migrate` → Owner-Verbindung (nur für den
+  Migrations-Job; siehe `backend/cloudbuild.yaml`).
+
+Ohne diese Trennung verbindet sich die API als Owner und könnte das Schema
+verändern.
+
 ## Qualitätssicherung
 
 ```bash

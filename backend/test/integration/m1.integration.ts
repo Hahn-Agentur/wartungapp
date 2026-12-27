@@ -1478,3 +1478,49 @@ describe('Foto-Upload (Härtung)', () => {
     expect(antwort.status).toBe(413);
   });
 });
+
+describe('Datenbankrollen', () => {
+  it('begrenzt die Laufzeitrolle auf DML ohne DDL', async () => {
+    const sql = await fs.readFile(
+      path.resolve(process.cwd(), 'scripts/db-rollen.sql'),
+      'utf8',
+    );
+    await db.query(sql);
+
+    // Lesen ist erlaubt.
+    const gelesen = await db.transaction(async (tx) => {
+      await tx.query('SET LOCAL ROLE wartungs_app');
+      const { rows } = await tx.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM app.kunden',
+      );
+      return rows[0]!.n;
+    });
+    expect(typeof gelesen).toBe('number');
+
+    // Kein DDL: Tabellen anlegen ist untersagt.
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query('SET LOCAL ROLE wartungs_app');
+        await tx.query('CREATE TABLE app.verboten (id int)');
+      }),
+    ).rejects.toThrow();
+
+    // Kein DELETE auf Stammdaten (nur Soft-Delete).
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query('SET LOCAL ROLE wartungs_app');
+        await tx.query('DELETE FROM app.kunden WHERE false');
+      }),
+    ).rejects.toThrow();
+
+    // Append-only-Tabellen sind nicht änderbar.
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query('SET LOCAL ROLE wartungs_app');
+        await tx.query(
+          'UPDATE app.wartungshistorie SET bemerkung = bemerkung',
+        );
+      }),
+    ).rejects.toThrow();
+  });
+});

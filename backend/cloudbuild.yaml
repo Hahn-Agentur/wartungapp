@@ -22,7 +22,10 @@ substitutions:
   # Nicht-geheime Umgebungsvariablen der API.
   _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true
   # Aus Secret Manager injizierte Variablen (Name=secret:version).
+  # API läuft mit der eingeschränkten Runtime-Rolle (kein DDL).
   _SECRETS: DATABASE_URL=supabase-database-url:latest,JWT_SECRET=jwt-secret:latest,SUPABASE_URL=supabase-url:latest,SUPABASE_SERVICE_ROLE_KEY=supabase-service-role-key:latest
+  # Migrations-Job läuft mit der Owner-/Migrationsrolle (DDL-Rechte).
+  _SECRETS_MIGRATE: DATABASE_URL=supabase-database-url-migrate:latest
 
 steps:
   - id: build
@@ -71,7 +74,7 @@ steps:
       - --command=npm
       - --args=run,migrate
       - --set-env-vars=${_ENV_VARS}
-      - --set-secrets=${_SECRETS}
+      - --set-secrets=${_SECRETS_MIGRATE}
 
 images:
   - ${_IMAGE}:$SHORT_SHA
