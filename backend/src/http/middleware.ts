@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 
 import { HttpError } from '../lib/http.js';
@@ -26,6 +27,12 @@ export const errorHandler: ErrorRequestHandler = (
       error: 'Ungültige Eingabedaten',
       details: fehler.issues,
     });
+    return;
+  }
+
+  if (fehler instanceof multer.MulterError) {
+    const status = fehler.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    res.status(status).json({ error: `Upload abgelehnt: ${fehler.message}` });
     return;
   }
 

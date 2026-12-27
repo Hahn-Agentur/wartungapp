@@ -101,6 +101,8 @@ export async function sendeFoto(
   mimeTyp: string,
 ): Promise<void> {
   res.type(mimeTyp);
+  // Fotos sind unveränderlich (Dateiname enthält eine UUID) und privat.
+  res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
 
   if (pfad.startsWith(STORAGE_PRAEFIX)) {
     if (!storageKonfiguriert()) {

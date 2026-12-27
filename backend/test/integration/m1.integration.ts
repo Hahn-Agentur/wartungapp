@@ -1419,3 +1419,62 @@ describe('Rate-Limiting', () => {
     expect((await request(begrenzt).get('/api/statistik')).status).toBe(429);
   });
 });
+
+describe('Foto-Upload (Härtung)', () => {
+  // Gültige PNG-Signatur (Rest beliebig).
+  const pngBytes = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(16),
+  ]);
+
+  it('nimmt ein gültiges PNG an und liefert es mit Cache-Header', async () => {
+    const antwort = await request(app)
+      .post('/api/fotos')
+      .set('authorization', `Bearer ${adminToken}`)
+      .field('komponenteId', komponenteId)
+      .attach('foto', pngBytes, {
+        filename: 'bild.png',
+        contentType: 'image/png',
+      });
+
+    expect(antwort.status).toBe(201);
+    expect(antwort.body.mimeTyp).toBe('image/png');
+
+    const datei = await request(app)
+      .get(`/api/fotos/${antwort.body.id}/datei`)
+      .set('authorization', `Bearer ${adminToken}`);
+
+    expect(datei.status).toBe(200);
+    expect(String(datei.headers['content-type'])).toContain('image/png');
+    expect(String(datei.headers['cache-control'])).toContain('private');
+  });
+
+  it('lehnt eine Datei mit falscher Signatur ab', async () => {
+    const antwort = await request(app)
+      .post('/api/fotos')
+      .set('authorization', `Bearer ${adminToken}`)
+      .field('komponenteId', komponenteId)
+      .attach('foto', Buffer.from('kein echtes Bild, nur Text'), {
+        filename: 'fake.jpg',
+        contentType: 'image/jpeg',
+      });
+
+    expect(antwort.status).toBe(400);
+  });
+
+  it('lehnt zu große Dateien mit 413 ab', async () => {
+    const zuGross = Buffer.alloc(11 * 1024 * 1024, 0x00);
+    pngBytes.copy(zuGross, 0);
+
+    const antwort = await request(app)
+      .post('/api/fotos')
+      .set('authorization', `Bearer ${adminToken}`)
+      .field('komponenteId', komponenteId)
+      .attach('foto', zuGross, {
+        filename: 'gross.png',
+        contentType: 'image/png',
+      });
+
+    expect(antwort.status).toBe(413);
+  });
+});
