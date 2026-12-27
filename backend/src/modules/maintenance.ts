@@ -11,6 +11,7 @@ import { env } from '../config/env.js';
 import type { Database } from '../db/pool.js';
 import { protokolliere } from '../lib/changelog.js';
 import { erkenneBildTyp, type BildTyp } from '../lib/bild.js';
+import { entferneBildMetadaten } from '../lib/bild-metadaten.js';
 import { loescheFoto, sendeFoto, speichereFoto } from '../lib/foto-speicher.js';
 import {
   asyncHandler,
@@ -516,11 +517,8 @@ export function erzeugeMaintenanceRouter(
       const eingabe = validiere(fotoEingabeSchema, req.body);
       const benutzer = aktuellerBenutzer(res);
       const bild = pruefeBild(req.file);
-      const dateipfad = await speichereFoto(
-        req.file.buffer,
-        bild.mimeTyp,
-        bild.endung,
-      );
+      const daten = entferneBildMetadaten(req.file.buffer, bild);
+      const dateipfad = await speichereFoto(daten, bild.mimeTyp, bild.endung);
 
       try {
         const ergebnis = await db.transaction(async (tx) => {
@@ -684,11 +682,8 @@ export function erzeugeMaintenanceRouter(
       const id = validiere(z.string().uuid(), req.params.id);
       const benutzer = aktuellerBenutzer(res);
       const bild = pruefeBild(req.file);
-      const key = await speichereFoto(
-        req.file.buffer,
-        bild.mimeTyp,
-        bild.endung,
-      );
+      const daten = entferneBildMetadaten(req.file.buffer, bild);
+      const key = await speichereFoto(daten, bild.mimeTyp, bild.endung);
 
       try {
         const ergebnis = await db.transaction(async (tx) => {

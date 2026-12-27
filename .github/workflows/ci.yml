@@ -27,8 +27,16 @@ jobs:
       - name: Analyse
         run: flutter analyze
 
-      - name: Tests
-        run: flutter test
+      - name: Tests mit Abdeckung
+        run: flutter test --coverage
+
+      - name: Abdeckung prüfen (>= 60 %)
+        run: |
+          awk -F: '/^LF:/{lf+=$2} /^LH:/{lh+=$2} END {
+            p = (lf>0 ? lh*100/lf : 0);
+            printf "Zeilenabdeckung: %.1f %% (LF=%d, LH=%d)\n", p, lf, lh;
+            if (p < 60) { print "Zu wenig Abdeckung (<60 %)."; exit 1 }
+          }' coverage/lcov.info
 
   backend:
     name: Backend

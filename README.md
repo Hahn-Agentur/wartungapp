@@ -314,6 +314,19 @@ psql "$DATABASE_URL_MIGRATE" -f backend/scripts/db-rollen.sql
 - **Fehlgeschlagene Migration:** Job-Log prüfen, dann die `down()`-Funktion der
   Migration oder die vorherige Cloud-Run-Revision ausführen (siehe oben).
 
+### Datenschutz & Datenhaltung
+
+- **Fotos:** Beim Upload werden Metadaten (EXIF/GPS) serverseitig entfernt
+  (`backend/src/lib/bild-metadaten.ts`, JPEG/PNG/WebP); HEIC wird unverändert
+  gespeichert.
+- **Append-only:** Wartungshistorie und Fotos sind unveränderlich (Trigger).
+  Anlagen-/Komponentenfotos werden nur beim Ersetzen gelöscht; Komponenten per
+  Soft-Delete (`geloescht_am`) markiert; Benutzer werden deaktiviert, nicht
+  gelöscht.
+- **Änderungslog:** `app.aenderungslog` wächst fortlaufend – bei Bedarf ältere
+  Einträge (als Owner) archivieren/löschen.
+- **Logs:** Aufbewahrung in Cloud Logging konfigurieren (Standard 30 Tage).
+
 ## Qualitätssicherung
 
 ```bash

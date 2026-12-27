@@ -9,6 +9,7 @@ import { runner } from 'node-pg-migrate';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { env } from '../../src/config/env.js';
 import type { Database } from '../../src/db/pool.js';
 import { createDatabase, createPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
@@ -1512,6 +1513,56 @@ describe('Foto-Upload (Härtung)', () => {
       });
 
     expect(antwort.status).toBe(413);
+  });
+
+  it('entfernt EXIF/GPS aus dem gespeicherten Foto', async () => {
+    const exifInhalt = Buffer.concat([
+      Buffer.from('Exif\0\0', 'latin1'),
+      Buffer.from('GPS-ORT', 'latin1'),
+    ]);
+    const app1 = Buffer.concat([
+      Buffer.from([0xff, 0xe1, 0x00, exifInhalt.length + 2]),
+      exifInhalt,
+    ]);
+    const exifJpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      app1,
+      Buffer.from([0xff, 0xda, 0x00, 0x02, 0x11, 0x22, 0xff, 0xd9]),
+    ]);
+
+    const antwort = await request(app)
+      .post('/api/fotos')
+      .set('authorization', `Bearer ${adminToken}`)
+      .field('komponenteId', komponenteId)
+      .attach('foto', exifJpeg, {
+        filename: 'foto.jpg',
+        contentType: 'image/jpeg',
+      });
+
+    expect(antwort.status).toBe(201);
+
+    const { rows } = await db.query<{ dateipfad: string }>(
+      'SELECT dateipfad FROM app.fotos WHERE id = $1',
+      [antwort.body.id],
+    );
+    const pfad = rows[0]!.dateipfad;
+
+    // Lokaler Speicher → Datei direkt lesen; Objektspeicher → über die API holen.
+    let gespeichert: Buffer;
+    if (pfad.startsWith('fotos/')) {
+      const basis = env.SUPABASE_URL!.replace(/\/$/, '');
+      const bucket = encodeURIComponent(env.SUPABASE_STORAGE_BUCKET);
+      const kodiert = pfad.split('/').map(encodeURIComponent).join('/');
+      const abruf = await fetch(`${basis}/storage/v1/object/${bucket}/${kodiert}`, {
+        headers: { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY!}` },
+      });
+      gespeichert = Buffer.from(await abruf.arrayBuffer());
+    } else {
+      gespeichert = await fs.readFile(pfad);
+    }
+
+    expect(gespeichert.includes(Buffer.from('GPS-ORT'))).toBe(false);
+    expect(gespeichert.includes(Buffer.from('Exif'))).toBe(false);
   });
 });
 
