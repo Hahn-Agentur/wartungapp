@@ -22,7 +22,7 @@ substitutions:
   # (auch nicht Built-ins wie $PROJECT_ID) aufgelöst.
   _IMAGE: europe-west3-docker.pkg.dev/wartungmanagement/wartungs-api/wartungs-api
   # Nicht-geheime Umgebungsvariablen der API.
-  _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true
+  _ENV_VARS: NODE_ENV=production,DATABASE_SSL=true,RATE_LIMIT_STORE=postgres
   # Aus Secret Manager injizierte Variablen (Name=secret:version).
   # API läuft mit der eingeschränkten Runtime-Rolle (kein DDL).
   _SECRETS: DATABASE_URL=supabase-database-url:latest,JWT_SECRET=jwt-secret:latest,SUPABASE_URL=supabase-url:latest,SUPABASE_SERVICE_ROLE_KEY=supabase-service-role-key:latest

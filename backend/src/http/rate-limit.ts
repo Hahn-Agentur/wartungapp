@@ -2,6 +2,7 @@ import {
   ipKeyGenerator,
   rateLimit,
   type RateLimitRequestHandler,
+  type Store,
 } from 'express-rate-limit';
 import type { Request, Response } from 'express';
 
@@ -14,6 +15,8 @@ export interface RateLimitConfig {
   authMax: number;
   refreshWindowSeconds: number;
   refreshMax: number;
+  /** 'memory' (Standard, pro Instanz) oder 'postgres' (geteilt über Instanzen). */
+  store?: 'memory' | 'postgres';
 }
 
 /** Konfiguration aus der Umgebung; `false`, wenn Rate-Limiting abgeschaltet ist. */
@@ -27,6 +30,7 @@ export function rateLimitAusEnv(): RateLimitConfig | false {
     authMax: env.AUTH_RATE_LIMIT_MAX,
     refreshWindowSeconds: env.REFRESH_RATE_LIMIT_WINDOW_SECONDS,
     refreshMax: env.REFRESH_RATE_LIMIT_MAX,
+    store: env.RATE_LIMIT_STORE,
   };
 }
 
@@ -37,12 +41,14 @@ function antworte429(res: Response, text: string): void {
 /** Grober Schutz gegen Lastspitzen – gilt für alle API-Routen. */
 export function erstelleGlobalenLimiter(
   cfg: RateLimitConfig,
+  store?: Store,
 ): RateLimitRequestHandler {
   return rateLimit({
     windowMs: cfg.globalWindowSeconds * 1000,
     limit: cfg.globalMax,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...(store ? { store } : {}),
     handler: (_req, res) => {
       antworte429(res, 'Zu viele Anfragen. Bitte versuche es später erneut.');
     },
@@ -64,6 +70,7 @@ function emailAusAnfrage(req: Request): string {
  */
 export function erstelleAuthLimiter(
   cfg: RateLimitConfig,
+  store?: Store,
 ): RateLimitRequestHandler {
   return rateLimit({
     windowMs: cfg.authWindowSeconds * 1000,
@@ -71,6 +78,7 @@ export function erstelleAuthLimiter(
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipSuccessfulRequests: true,
+    ...(store ? { store } : {}),
     keyGenerator: (req) =>
       `${ipKeyGenerator(req.ip ?? '')}:${emailAusAnfrage(req)}`,
     handler: (_req, res) => {
@@ -88,6 +96,7 @@ export function erstelleAuthLimiter(
  */
 export function erstelleRefreshLimiter(
   cfg: RateLimitConfig,
+  store?: Store,
 ): RateLimitRequestHandler {
   return rateLimit({
     windowMs: cfg.refreshWindowSeconds * 1000,
@@ -95,6 +104,7 @@ export function erstelleRefreshLimiter(
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipSuccessfulRequests: true,
+    ...(store ? { store } : {}),
     handler: (_req, res) => {
       antworte429(res, 'Zu viele Token-Erneuerungen. Bitte später erneut.');
     },

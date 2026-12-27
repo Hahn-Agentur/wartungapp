@@ -40,6 +40,9 @@ const envSchema = z.object({
     .transform((wert) => wert !== 'false'),
   RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  // Speicher für das Rate-Limiting: 'memory' (pro Instanz) oder 'postgres'
+  // (geteilt über alle Instanzen – in Produktion empfohlen).
+  RATE_LIMIT_STORE: z.enum(['memory', 'postgres']).default('memory'),
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce
     .number()
     .int()

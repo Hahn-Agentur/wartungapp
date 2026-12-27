@@ -33,6 +33,7 @@ describe('loadEnv', () => {
     expect(env.RATE_LIMIT_ENABLED).toBe(true);
     expect(env.RATE_LIMIT_MAX).toBe(300);
     expect(env.AUTH_RATE_LIMIT_MAX).toBe(10);
+    expect(env.RATE_LIMIT_STORE).toBe('memory');
   });
 
   it('lässt sich das Rate-Limiting abschalten', () => {

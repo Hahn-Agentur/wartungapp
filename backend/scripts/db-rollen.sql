@@ -35,11 +35,12 @@ GRANT SELECT ON ALL TABLES IN SCHEMA app TO wartungs_app;
 GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA app TO wartungs_app;
 
 -- 5) Harte Löschungen nur dort, wo der Code wirklich löscht
---    (Kindzeilen ersetzen, abgelaufene Tokens aufräumen).
+--    (Kindzeilen ersetzen, abgelaufene Tokens und Rate-Limit-Zähler aufräumen).
 GRANT DELETE ON
   app.anlagentyp_komponenten,
   app.komponenten_vorlage_felder,
-  app.refresh_tokens
+  app.refresh_tokens,
+  app.rate_limit
 TO wartungs_app;
 
 -- 6) Append-only-Tabellen dürfen nur lesen/einfügen (Trigger erzwingen das

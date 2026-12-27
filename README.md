@@ -179,9 +179,10 @@ Fotos liegen in Supabase Storage. Davor liegt **Firebase Hosting** (Projekt
 
 Secrets kommen aus dem Secret Manager (nicht ins Image): `DATABASE_URL`,
 `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; dazu die Env-Vars
-`NODE_ENV=production` und `DATABASE_SSL=true`. `GET /health` prüft die DB (für
-Uptime-Checks/Alarme); `GET /livez` dient als Cloud-Run-Probe (siehe
-„Monitoring & Logging").
+`NODE_ENV=production`, `DATABASE_SSL=true` und `RATE_LIMIT_STORE=postgres`
+(geteilter Rate-Limit-Zähler in der Datenbank, damit das Limit über alle
+Instanzen gilt). `GET /health` prüft die DB (für Uptime-Checks/Alarme);
+`GET /livez` dient als Cloud-Run-Probe (siehe „Monitoring & Logging").
 
 API bauen und deployen (aus dem Repo-Wurzelverzeichnis):
 
@@ -241,6 +242,13 @@ Secrets:
 
 Ohne diese Trennung verbindet sich die API als Owner und könnte das Schema
 verändern.
+
+Nach neuen Migrationen die Rollen-Rechte einmalig nachziehen (idempotent), z. B.
+für `DELETE` auf `app.rate_limit`:
+
+```bash
+psql "$DATABASE_URL_MIGRATE" -f backend/scripts/db-rollen.sql
+```
 
 ### Monitoring & Logging
 

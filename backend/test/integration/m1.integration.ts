@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/pool.js';
 import { createDatabase, createPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
+import { PostgresRateLimitStore } from '../../src/http/rate-limit-store.js';
 
 const PORT = 55432;
 const DATENBANK = 'wartung_it';
@@ -1418,6 +1419,41 @@ describe('Rate-Limiting', () => {
     expect((await request(begrenzt).get('/api/statistik')).status).toBe(401);
     expect((await request(begrenzt).get('/api/statistik')).status).toBe(429);
   });
+
+  it('zählt im Postgres-Store atomar und setzt das Fenster zurück', async () => {
+    await db.query('DELETE FROM app.rate_limit');
+
+    const store = new PostgresRateLimitStore(db, 'test', 60);
+
+    expect((await store.increment('kunde')).totalHits).toBe(1);
+    expect((await store.increment('kunde')).totalHits).toBe(2);
+
+    await store.resetKey('kunde');
+    expect((await store.increment('kunde')).totalHits).toBe(1);
+
+    await store.resetAll();
+  });
+
+  it('begrenzt über den geteilten Postgres-Store auch über „Instanzen“', async () => {
+    await db.query('DELETE FROM app.rate_limit');
+
+    const config = {
+      globalWindowSeconds: 60,
+      globalMax: 2,
+      authWindowSeconds: 60,
+      authMax: 10,
+      refreshWindowSeconds: 60,
+      refreshMax: 100,
+      store: 'postgres' as const,
+    };
+    const appA = createApp({ db, rateLimit: config });
+    const appB = createApp({ db, rateLimit: config });
+
+    expect((await request(appA).get('/api/statistik')).status).toBe(401);
+    expect((await request(appB).get('/api/statistik')).status).toBe(401);
+    // Der dritte Treffer über die andere „Instanz“ wird ebenfalls begrenzt.
+    expect((await request(appA).get('/api/statistik')).status).toBe(429);
+  });
 });
 
 describe('Foto-Upload (Härtung)', () => {
@@ -1512,6 +1548,14 @@ describe('Datenbankrollen', () => {
         await tx.query('DELETE FROM app.kunden WHERE false');
       }),
     ).rejects.toThrow();
+
+    // Rate-Limit-Zähler dürfen gelöscht werden (Aufräumen/Reset).
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query('SET LOCAL ROLE wartungs_app');
+        await tx.query('DELETE FROM app.rate_limit WHERE false');
+      }),
+    ).resolves.toBeUndefined();
 
     // Append-only-Tabellen sind nicht änderbar.
     await expect(

@@ -6,6 +6,7 @@ import { erzeugeAuthMiddleware } from '../auth/middleware.js';
 import { corsOriginsAusEnv } from '../config/env.js';
 import type { Database } from '../db/pool.js';
 import { errorHandler, notFound } from './middleware.js';
+import { PostgresRateLimitStore } from './rate-limit-store.js';
 import { requestProtokoll } from './request-log.js';
 import {
   erstelleAuthLimiter,
@@ -78,18 +79,38 @@ export function createApp({
     }
   });
 
+  // Geteilter Postgres-Store (nur bei `RATE_LIMIT_STORE=postgres`), damit das
+  // Limit über alle Cloud-Run-Instanzen hinweg gilt. Jeder Limiter bekommt ein
+  // eigenes Präfix, damit sich die Zähler nicht überschreiben.
+  const storeFuer = (
+    prefix: string,
+    windowSeconds: number,
+  ): PostgresRateLimitStore | undefined =>
+    limitKonfiguration !== false && limitKonfiguration.store === 'postgres'
+      ? new PostgresRateLimitStore(db, prefix, windowSeconds)
+      : undefined;
+
   const globalerLimiter =
     limitKonfiguration === false
       ? null
-      : erstelleGlobalenLimiter(limitKonfiguration);
+      : erstelleGlobalenLimiter(
+          limitKonfiguration,
+          storeFuer('global', limitKonfiguration.globalWindowSeconds),
+        );
   const authLimiter =
     limitKonfiguration === false
       ? null
-      : erstelleAuthLimiter(limitKonfiguration);
+      : erstelleAuthLimiter(
+          limitKonfiguration,
+          storeFuer('auth', limitKonfiguration.authWindowSeconds),
+        );
   const refreshLimiter =
     limitKonfiguration === false
       ? null
-      : erstelleRefreshLimiter(limitKonfiguration);
+      : erstelleRefreshLimiter(
+          limitKonfiguration,
+          storeFuer('refresh', limitKonfiguration.refreshWindowSeconds),
+        );
 
   // Der Healthcheck bleibt unbegrenzt (Cloud-Run-Probes); danach alle API-Routen.
   if (globalerLimiter) {
